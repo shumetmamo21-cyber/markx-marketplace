@@ -206,7 +206,7 @@ jobs:
 
       # One journey per step, so a failure names its journey.
       - name: Seller dashboard
-        if: matrix.part == 1
+        if: matrix.part == 4
         working-directory: apps/web
         run: node e2e/seller-dashboard.mjs "$RUNNER_TEMP/shots"
       - name: Buyer journey
@@ -237,7 +237,7 @@ jobs:
       # a seller" opens the application with no invitation. It sends no
       # application and places no order.
       - name: Header, side menu and Become a seller
-        if: matrix.part == 1
+        if: matrix.part == 4
         working-directory: apps/web
         run: node e2e/side-menu.mjs "$RUNNER_TEMP/shots"
 
@@ -540,12 +540,6 @@ jobs:
         if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/small-things.mjs "$RUNNER_TEMP/shots"
-      # D-212: what the last check with all parts together found. It leaves an order with a problem that shop and
-      # buyer settle, and two products of the demo shop.
-      - name: What the last check found
-        if: matrix.part == 3
-        working-directory: apps/web
-        run: node e2e/last-check.mjs "$RUNNER_TEMP/shots"
 
       # D-190: letting somebody into a team or the staff, closing a shop and changing a setting ask once
       # more who does it: in the same place, with what was typed, and once for several steps. The others
@@ -1001,6 +995,12 @@ jobs:
         if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/first-days.mjs "$RUNNER_TEMP/shots"
+      # D-212: what the last check with all parts together found, with the same bot. It leaves an order with a
+      # problem that shop and buyer settle, and two products of the demo shop.
+      - name: What the last check found
+        if: matrix.part == 1
+        working-directory: apps/web
+        run: node e2e/last-check.mjs "$RUNNER_TEMP/shots"
       # D-211: every form of buyers, guests, shops and riders with each field wrong once. What it leaves is an
       # order that was received, and products of the demo shop with other words; no later journey reads them.
       - name: What is wrong stands at the field
