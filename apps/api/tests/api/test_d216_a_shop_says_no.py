@@ -133,7 +133,10 @@ def test_a_number_without_an_account_is_refused_wherever_it_is_typed(bazaar: Baz
     told = _room(elsewhere, offer_id=bazaar.a128["id"])
     # And no word that the number would help, or has to stand in the order.
     assert (told["words"], told["confirm"], told["confirmed"]) == (
-        ["Alpha takes no orders from the number that ends in 7001, which was confirmed in this browser."],
+        [
+            "Alpha takes no orders from the number that ends in 7001, which was confirmed in this browser.",
+            "Somebody else who sits here can order with their own number.",
+        ],
         None, None,
     )  # fmt: skip
 
@@ -385,6 +388,14 @@ def test_a_shop_never_learns_from_it_who_asked(bazaar: Bazaar) -> None:
     own = _guest_part(bazaar, phone, "198.51.100.94")
     bazaar.a.post(_path(bazaar), json={"seller_order_id": own["id"]})
     assert _whom(bazaar, question_id=unknown)["refused"] is False
+    # Nor by typing the numbers that it knows into the form of somebody without an account.
+    asks_only = bazaar.buyer()
+    its = "0" + str(asks_only[0].get("/me").json()["phone"]).removeprefix("+251")
+    bazaar.a.post(_path(bazaar), json={"question_id": _asks(bazaar, asks_only[0], "Real?")})
+    tries = ApiClient(ip="198.51.100.96")
+    add_to_cart(tries, bazaar.a128["id"])
+    assert _quote(tries, bazaar, phone=its).status_code == 200
+    assert _room(asks_only[0], offer_id=bazaar.a128["id"])["words"] == [NO]
     # Each is taken back by itself: until both are, the shop takes nothing.
     by_question = next(one for one in said if one["question"])
     bazaar.a.delete(f"{_path(bazaar)}/{by_question['id']}")
@@ -439,6 +450,13 @@ def test_a_number_that_belongs_to_somebody_else_by_now_is_taken(
     db.commit()
     assert _quote(new, bazaar, phone="0911777021").status_code == 200
     assert bazaar.a.get(_path(bazaar)).json()["buyers"] == []
+    # The same order can be refused again, from today on.
+    assert _whom(bazaar, seller_order_id=guest["id"])["refused"] is False
+    anew = bazaar.a.post(_path(bazaar), json={"seller_order_id": guest["id"]}).json()["buyers"]
+    assert [one["seller_order_id"] for one in anew] == [guest["id"]]
+    assert _whom(bazaar, seller_order_id=guest["id"])["refused"] is True
+    assert error_code(_quote(new, bazaar, phone="0911777021")) == "shop_takes_none_from_you"
+    bazaar.a.delete(f"{_path(bazaar)}/{anew[0]['id']}")
 
     # An account is refused for as long as the shop says so, and its number only while it has it.
     who = bazaar.buyer()

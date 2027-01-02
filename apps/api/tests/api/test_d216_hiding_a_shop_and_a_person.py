@@ -346,3 +346,11 @@ def test_after_signing_in_the_cart_has_nothing_of_a_hidden_shop(bazaar: Bazaar) 
     )
     assert signed.status_code == 200, signed.text
     assert [group["store_slug"] for group in browser.get("/cart").json()["groups"]] == ["beta"]
+    # Nor from the cart of a visitor who signs in to an account that has hidden the shop.
+    visitor = ApiClient(ip="198.51.100.97")
+    add_to_cart(visitor, bazaar.a256["id"])
+    signed = visitor.post(
+        "/auth/email/sign-in", json={"email": "cart@example.com", "password": PASSWORD}
+    )
+    assert signed.status_code == 200, signed.text
+    assert [group["store_slug"] for group in visitor.get("/cart").json()["groups"]] == ["beta"]

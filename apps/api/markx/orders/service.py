@@ -209,8 +209,13 @@ def merge_anonymous_cart(db: Session, user_id: uuid.UUID, token: str) -> None:
         item.offer_id: item
         for item in db.scalars(select(CartItem).where(CartItem.cart_id == own.id))
     }
+    # Nothing of a shop that this account has hidden comes along (D-216).
+    gone = hidden.of(db, hidden.Owner(user_id=user_id)).shops
     for item in db.scalars(
-        select(CartItem).where(CartItem.cart_id == anonymous.id).order_by(CartItem.created_at)
+        select(CartItem)
+        .join(Offer, Offer.id == CartItem.offer_id)
+        .where(CartItem.cart_id == anonymous.id, *([Offer.seller_id.not_in(gone)] if gone else []))
+        .order_by(CartItem.created_at)
     ):
         mine = existing.get(item.offer_id)
         if mine is not None:

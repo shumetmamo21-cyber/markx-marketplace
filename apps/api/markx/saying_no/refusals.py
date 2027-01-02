@@ -38,6 +38,10 @@ WORDS: dict[str, dict[str, str]] = {
         "browser.",
         "am": "{shop} በዚህ አሳሽ ከተረጋገጠውና በ{ending} ከሚያበቃው ቁጥር ትዕዛዝ አይቀበልም።",
     },
+    "another_person": {
+        "en": "Somebody else who sits here can order with their own number.",
+        "am": "በዚህ ስልክ ወይም ኮምፒውተር የሚጠቀም ሌላ ሰው በራሱ ቁጥር ማዘዝ ይችላል።",
+    },
     "refuses": {
         "en": "{shop} takes no orders from you.",
         "am": "{shop} ከእርስዎ ትዕዛዝ አይቀበልም።",
@@ -143,7 +147,10 @@ def refusal_words(shop: str, language: Language, *, rest: bool) -> list[str]:
 
 
 def refused_number_words(shop: str, ending: str, language: Language) -> list[str]:
-    return [WORDS["refuses_number"][language].format(shop=shop, ending=ending)]
+    return [
+        WORDS["refuses_number"][language].format(shop=shop, ending=ending),
+        WORDS["another_person"][language],
+    ]
 
 
 def refused(shop: str, language: Language, *, rest: bool) -> Conflict:

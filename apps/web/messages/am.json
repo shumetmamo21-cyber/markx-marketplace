@@ -1221,13 +1221,11 @@
     "own_words_hidden": "ይህን የጻፉት ራስዎ ነዎት።",
     "words_not_found": "ይህ ከእንግዲህ የለም።",
     "hidden_not_found": "ይህ ከእንግዲህ የለም። ምናልባት አስቀድመው መልሰውት ይሆናል።",
-    "store_hidden": "ይህን ሱቅ ደብቀዋል።",
     "buyer_forgotten": "[[brand:am]] ይህ ማን እንደነበረ ከእንግዲህ አያውቅም።",
     "refusal_not_found": "ይህ ከእንግዲህ የለም።",
     "numbers_not_confirmed_now": "[[brand:am]] በአሁኑ ጊዜ ስልክ ቁጥሮችን ማረጋገጥ አይችልም።",
     "shop_takes_no_questions_from_you": "ይህ ሱቅ ከእርስዎ ጥያቄ አይቀበልም።",
-    "shop_takes_none_from_you": "ይህ ሱቅ ከእርስዎ ትዕዛዝ አይቀበልም።",
-    "shop_wants_confirmed_number": "ይህ ሱቅ እንዲህ ያለውን ትዕዛዝ የሚቀበለው ስልክ ቁጥሩ ከተረጋገጠ ብቻ ነው።"
+    "shop_takes_none_from_you": "ይህ ሱቅ ከእርስዎ ትዕዛዝ አይቀበልም።"
   },
   "seller": {
     "title": "የሻጭ ማዕከል",

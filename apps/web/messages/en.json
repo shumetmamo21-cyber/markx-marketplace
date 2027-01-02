@@ -1221,13 +1221,11 @@
     "own_words_hidden": "You wrote this yourself.",
     "words_not_found": "This is not there any more.",
     "hidden_not_found": "This is not there any more. Perhaps you have brought it back already.",
-    "store_hidden": "You have hidden this shop.",
     "buyer_forgotten": "[[brand]] does not know any more who this was.",
     "refusal_not_found": "This is not there any more.",
     "numbers_not_confirmed_now": "[[brand]] cannot confirm phone numbers at the moment.",
     "shop_takes_no_questions_from_you": "This shop takes no questions from you.",
-    "shop_takes_none_from_you": "This shop takes no orders from you.",
-    "shop_wants_confirmed_number": "This shop takes such an order only with a confirmed phone number."
+    "shop_takes_none_from_you": "This shop takes no orders from you."
   },
   "seller": {
     "title": "Seller centre",

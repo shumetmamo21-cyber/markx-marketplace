@@ -7,7 +7,7 @@ from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, null, or_, select, update
+from sqlalchemy import ColumnElement, delete, func, null, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -132,7 +132,17 @@ def everything(db: Session, owner: Owner, language: str) -> dict[str, Any]:
     ).all()
     people = db.execute(
         select(HiddenWriter.id, HiddenWriter.created_at, HiddenWriter.product_id)
-        .where(owner.of(HiddenWriter))
+        .outerjoin(ProductQuestion, ProductQuestion.id == HiddenWriter.question_id)
+        .outerjoin(Review, Review.id == HiddenWriter.review_id)
+        .where(
+            owner.of(HiddenWriter),
+            # What nobody has ever read says nothing here either: that somebody asked, or wrote it.
+            or_(HiddenWriter.question_id.is_(None), ProductQuestion.answered_at.is_not(None)),
+            or_(
+                HiddenWriter.review_id.is_(None),
+                Review.moderation_status == ReviewStatus.PUBLISHED,
+            ),
+        )
         .order_by(HiddenWriter.created_at.desc(), HiddenWriter.id)
     ).all()
     names: dict[uuid.UUID, str] = {}
@@ -325,26 +335,39 @@ def _who_ordered(db: Session, seller_id: uuid.UUID, seller_order_id: uuid.UUID) 
     return user_id, number_hash
 
 
+def _holds(row: BuyerRefusal, now: datetime) -> bool:
+    return row.user_id is not None or row.created_at > now - refusals.A_NUMBER_COUNTS
+
+
+def _still_holds(now: datetime) -> ColumnElement[bool]:
+    """A number alone, whose time is over, is refused no longer."""
+    return or_(
+        BuyerRefusal.user_id.is_not(None), BuyerRefusal.created_at > now - refusals.A_NUMBER_COUNTS
+    )
+
+
 def refuse(
     db: Session, actor: Actor, seller: Seller, *, seller_order_id: uuid.UUID | None,
     question_id: uuid.UUID | None,
 ) -> BuyerRefusal:  # fmt: skip
     """Take no more orders and questions from whoever placed this order, or asked this. Twice is once."""
-    db.execute(select(Seller.id).where(Seller.id == seller.id).with_for_update())
+    db.execute(select(Seller.id).where(Seller.id == seller.id).with_for_update(key_share=True))
     if seller_order_id is not None:
         user_id, phone_hash = _who_ordered(db, seller.id, seller_order_id)
     else:
         asked = db.execute(
-            select(ProductQuestion.asker_user_id, User.phone)
-            .outerjoin(User, User.id == ProductQuestion.asker_user_id)
-            .where(ProductQuestion.id == question_id, ProductQuestion.seller_id == seller.id)
+            select(ProductQuestion.asker_user_id).where(
+                ProductQuestion.id == question_id, ProductQuestion.seller_id == seller.id
+            )
         ).one_or_none()
         if asked is None:
             raise NotFound("question_not_found", "That question was not found.")
-        user_id, phone = asked
+        user_id = asked.asker_user_id
         if user_id is None:
             raise NotFound("buyer_forgotten", "MarkX does not know any more who asked this.")
-        phone_hash = number.number_ref(phone) if phone else None
+        # The account alone: the shop could type the numbers that it knows, one after the other, and would see
+        # with which of them nothing can be ordered any more; so it would learn who asked (D-172).
+        phone_hash = None
     # Of this order or this question alone: that another one is of the same person the shop must not learn
     # from it (D-172).
     standing = db.scalar(
@@ -354,8 +377,12 @@ def refuse(
             else BuyerRefusal.question_id == question_id,
         )
     )  # fmt: skip
-    if standing is not None:
+    if standing is not None and _holds(standing, _now()):
         return standing
+    if standing is not None:
+        # A number whose time is over, and the same order again: a new one, from today.
+        standing.ended_at = _now()
+        db.flush()
     row = BuyerRefusal(
         seller_id=seller.id, user_id=user_id, phone_hash=phone_hash, seller_order_id=seller_order_id,
         question_id=question_id, created_by_user_id=actor.user_id,
@@ -435,7 +462,8 @@ def whom(
         "refused": bool(
             db.scalar(
                 select(BuyerRefusal.id).where(
-                    BuyerRefusal.seller_id == seller_id, BuyerRefusal.ended_at.is_(None), this
+                    BuyerRefusal.seller_id == seller_id, BuyerRefusal.ended_at.is_(None), this,
+                    _still_holds(_now()),
                 )
             )
         ),
@@ -452,11 +480,7 @@ def of_shop(db: Session, seller_id: uuid.UUID) -> list[dict[str, Any]]:
         .where(
             BuyerRefusal.seller_id == seller_id,
             BuyerRefusal.ended_at.is_(None),
-            # A number alone, whose time is over, is refused no longer.
-            or_(
-                BuyerRefusal.user_id.is_not(None),
-                BuyerRefusal.created_at > _now() - refusals.A_NUMBER_COUNTS,
-            ),
+            _still_holds(_now()),
         )
         .order_by(BuyerRefusal.created_at.desc(), BuyerRefusal.id)
         .limit(500)
@@ -515,7 +539,12 @@ def for_staff(db: Session, now: datetime) -> dict[str, Any]:
         .order_by(BuyerRefusal.created_at.desc())
     ).all()  # fmt: skip
     # Somebody ordered once without an account, and then with one: by the number it is the same person.
-    accounts = {row.phone_hash: row.user_id for row in rows if row.user_id and row.phone_hash}
+    # While the number is that account's: one day the phone company gives it to somebody else.
+    accounts = {
+        row.phone_hash: row.user_id
+        for row in rows
+        if row.user_id and row.phone and number.number_ref(row.phone) == row.phone_hash
+    }
 
     def who(row: Any) -> Any:
         return row.user_id or accounts.get(row.phone_hash, row.phone_hash)

@@ -1174,7 +1174,7 @@ def _in_the_neighbourhood(
     that has some, and else anywhere (then True)."""
     parts = path.split("/")
     for count in range(len(parts) - 1, -1, -1):
-        statement = _public_documents(db).where(SearchDocument.in_stock)
+        statement = _public_documents(db).where(_on_sale_now(db))
         if count:
             statement = statement.where(
                 SearchDocument.category_path.startswith("/".join(parts[:count]) + "/")
@@ -1204,7 +1204,7 @@ def _near(
     if how_near is None:
         return []
     statement = _public_documents(db).where(
-        how_near > 0, SearchDocument.in_stock, SearchDocument.product_id.not_in(but)
+        how_near > 0, _on_sale_now(db), SearchDocument.product_id.not_in(but)
     )
     order: tuple[Any, ...] = (how_near.desc(),)
     if place is not None:
