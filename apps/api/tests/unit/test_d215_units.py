@@ -71,6 +71,11 @@ def test_a_piece_is_said_as_before_and_a_kilo_with_its_name() -> None:
         ("Type C cord one metre 300 birr", 300, "piece"),
         ("Water bottle holds a litre 900 birr", 900, "piece"),
         ("Bag for rice 1 kg 50 birr", 50, "piece"),
+        # A shop that is called after its goods sells other things too.
+        ("Habesha Coffee\nCoffee tamper 1 kg 2,000 birr", 2_000, "piece"),
+        ("Addis Paint\nSprayer 1 litre 700 birr", 700, "piece"),
+        ("Kettle 900 birr\nA litre of water in 3 minutes", 900, "piece"),
+        ("Habesha Coffee\nYirgacheffe coffee\n1 kg 900 birr", 900, "kilo"),
         ("ነጭ ጤፍ ለ1 ኪሎ 140 ብር", 140, "kilo"),
         ("ቡና 1 ኪሎ 900 ብር በነፃ እናደርሳለን", 900, "kilo"),
         ("Honey 850 birr a kilo", 850, "kilo"),
@@ -88,7 +93,8 @@ def test_a_post_says_what_the_price_is_for(words: str, birr: int, unit: str) -> 
     "words",
     [
         "25 ኪሎ ጆንያ 400 ብር", "ጠረጴዛ 1 ሜትር 5,000 ብር", "ጥሬ በኪሎ 720 ብር\nየተቆላ በኪሎ 980 ብር",
-        "1 pair 150 birr\n6 pairs 750 birr", "የሩዝ ማብሰያ ለ1 ኪሎ 3,500 ብር", "የኬክ ፎርም ለ1 ኪሎ 1,500 ብር", "የቻርጅ ገመድ የ1 ሜትር 250 ብር",
+        "1 pair 150 birr\n6 pairs 750 birr", "የሩዝ ማብሰያ ለ1 ኪሎ 3,500 ብር", "ቶሞካ ቡና\nየኬክ ፎርም 1 ኪሎ 1,500 ብር",
+        "ሰላም ጨርቅ\nየመጋረጃ ዘንግ\n1 ሜትር 450 ብር", "የቻርጅ ገመድ በ1 ሜትር 250 ብር", "ማር 1.5/ኪሎ 450 ብር", "የኬክ ፎርም ለ1 ኪሎ 1,500 ብር", "የቻርጅ ገመድ የ1 ሜትር 250 ብር",
         "ጋሪ 1 ኩንታል 6,000 ብር", "Hand trolley 1 quintal 6,000 birr",
         "የቻርጀር ኬብል 1 ሜትር 250 ብር", "የቻርጅ ገመድ\n1 ሜትር 250 ብር", "ታይፕ ሲ ገመድ 1 ሜትር 300 ብር",
         "ሻይ ማንቆርቆሪያ 1 ኪሎ 900 ብር", "የብረት ዱምቤል 1 ኪሎ 800 ብር", "የጨርቅ ማድረቂያ 1 ሜትር 2,500 ብር", "ለኬክ መጋገሪያ 1 ኪሎ 1,500 ብር", "አራት ኪሎ 900 ብር", "1 ሊትር 850 ብር\n1.9 ሊትር 1,250 ብር",
