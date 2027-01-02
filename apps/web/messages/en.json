@@ -5377,7 +5377,7 @@
     "noneHow": "You find the way to it at the bottom of an order, and below a question.",
     "since": "Since {date}",
     "again": "Take orders again",
-    "againDone": "Your shop takes orders from them again.",
+    "againDone": "Taken back.",
     "numberTitle": "Only with a confirmed phone number",
     "numberLead": "Buyers confirm their number in Telegram with one press. It is their own then, and somebody answers it. Buyers read it on the page of your products. Some have no Telegram: they cannot order from you then.",
     "numberOff": "I take every order",
@@ -5394,6 +5394,9 @@
     "staffNone": "None.",
     "staffUnknown": "A number that is not known any more",
     "staffCount": "{count} buyers",
-    "staffLast": "last on {date}"
+    "staffLast": "last on {date}",
+    "twice": "Each one stands for itself. Somebody to whom you said no by two orders or questions can order again once you have taken both back.",
+    "whoAskedOnce": "Somebody who asked you something",
+    "sinceUntil": "Since {date}, until {until}: they ordered without an account, so your shop knows them only by their number, and a number can come to belong to somebody else."
   }
 }

@@ -178,11 +178,11 @@ def _shown(
     lang: str,
     zone: str | None,
 ) -> dict[str, Any]:
-    """The cart, as whoever asks may order it: a shop may take nothing from them (D-216)."""
+    """The cart, as whoever asks may order it: a shop may take nothing from them (D-216). A number that was
+    confirmed in this browser stops nobody here: somebody else of the family may type their own."""
     who = refusals.buyer(
-        db, principal.user if principal else None, now=datetime.now(UTC),
-        here=number.browser_ref(browsers.presented(cookies.read(request, "browser"))),
-    )  # fmt: skip
+        db, principal.user if principal else None, here=None, now=datetime.now(UTC)
+    )
     return selectors.cart_view(db, cart, lang, zone_code=zone, who=who)
 
 

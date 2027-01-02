@@ -50,7 +50,8 @@ export default async function SellerQuestionsPage({ params, searchParams }: Page
       <p lang={langOf(question.question, lang)} className="text-lg font-semibold whitespace-pre-line wrap-anywhere">{question.question}</p>
       <p className="text-sm text-slate">{formatDateTime(question.asked_at, lang)} · {question.only_for_me ? q.shopPrivate : q.shopPublic}</p>
       <AnswerForm sellerId={sellerId} questionId={question.id} current={question.answer} t={words} />
-      {runs ? <p><PageLink href={`/${lang}/seller/${sellerId}/refused?question=${question.id}`} className={LINK}>{t.refusing.toThisQuestion}</PageLink></p> : <ReportForm target={{ type: "question", id: question.id }} t={report} />}
+      <ReportForm target={{ type: "question", id: question.id }} t={report} />
+      {runs ? <p><PageLink href={`/${lang}/seller/${sellerId}/refused?question=${question.id}`} className={LINK}>{t.refusing.toThisQuestion}</PageLink></p> : null}
     </li>
   );
   return (

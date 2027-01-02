@@ -67,8 +67,13 @@ class RefusedBuyerOut(BaseModel):
     seller_order_id: uuid.UUID | None
     order_code: str | None
     name: str | None = Field(description="While the shop may see it (blueprint C.5).")
-    question: str | None
+    question: str | None = Field(
+        description="None as well once it is forgotten who asked it: then neither order nor question is named."
+    )
     refused_at: datetime
+    until: datetime | None = Field(
+        description="Of somebody without an account the number is refused, for some time (P-216-8)."
+    )
 
 
 class WhomOut(BaseModel):

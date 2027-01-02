@@ -70,17 +70,18 @@ def upgrade() -> None:
         "hidden_writers",
         *_id_and_time(),
         sa.Column("user_id", UUID), sa.Column("browser_hash", sa.LargeBinary()),
-        sa.Column("writer_user_id", UUID), sa.Column("question_id", UUID),
+        sa.Column("writer_user_id", UUID), sa.Column("question_id", UUID), sa.Column("review_id", UUID),
         sa.Column("product_id", UUID, nullable=False),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_hidden_writers")),
         sa.CheckConstraint(ONE_OWNER, name=op.f("ck_hidden_writers_one_owner")),
         sa.CheckConstraint(HASH, name=op.f("ck_hidden_writers_browser_hash_length")),
         sa.CheckConstraint(
-            "writer_user_id is null or question_id is null",
-            name=op.f("ck_hidden_writers_writer_or_question"),
+            "num_nonnulls(writer_user_id, question_id, review_id) = 1",
+            name=op.f("ck_hidden_writers_one_thing"),
         ),
         _to("hidden_writers", "user_id", "users"), _to("hidden_writers", "writer_user_id", "users"),
         _to("hidden_writers", "question_id", "product_questions"),
+        _to("hidden_writers", "review_id", "reviews"),
         _to("hidden_writers", "product_id", "products"),
     )  # fmt: skip
     op.create_index(
@@ -111,7 +112,7 @@ def upgrade() -> None:
             "user_id is not null or phone_hash is not null", name=op.f("ck_buyer_refusals_somebody")
         ),
         sa.CheckConstraint(
-            "(seller_order_id is null) <> (question_id is null)",
+            "seller_order_id is null or question_id is null",
             name=op.f("ck_buyer_refusals_an_order_or_a_question"),
         ),
         sa.CheckConstraint(
@@ -124,14 +125,11 @@ def upgrade() -> None:
         _to("buyer_refusals", "created_by_user_id", "users", "SET NULL"),
         _to("buyer_refusals", "ended_by_user_id", "users", "SET NULL"),
     )  # fmt: skip
-    op.create_index(
-        "uq_buyer_refusals_user", "buyer_refusals", ["seller_id", "user_id"], unique=True,
-        postgresql_where=sa.text("ended_at is null and user_id is not null"),
-    )  # fmt: skip
-    op.create_index(
-        "uq_buyer_refusals_phone", "buyer_refusals", ["seller_id", "phone_hash"], unique=True,
-        postgresql_where=sa.text("ended_at is null and user_id is null"),
-    )  # fmt: skip
+    for name, column in (("order", "seller_order_id"), ("question", "question_id")):
+        op.create_index(
+            f"uq_buyer_refusals_{name}", "buyer_refusals", ["seller_id", column], unique=True,
+            postgresql_where=sa.text(f"ended_at is null and {column} is not null"),
+        )  # fmt: skip
     op.create_index("ix_buyer_refusals_user", "buyer_refusals", ["user_id"])
     op.create_index("ix_buyer_refusals_phone_hash", "buyer_refusals", ["phone_hash"])
     op.create_index("ix_buyer_refusals_seller", "buyer_refusals", ["seller_id", "created_at"])

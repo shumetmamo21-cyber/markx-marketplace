@@ -717,6 +717,9 @@ def _forget_person(db: DbSession, user: User, now: datetime) -> None:
     _forget_shops(db, closed)
     # Only after an older backup: one that was stopped because it has open orders there.
     _forget_shops(db, [one for one in alone if one not in closed], reached=False)
+    from markx.saying_no import service as saying_no  # it reads orders, which read accounts
+
+    saying_no.forget_a_writer(db, own)
     _run(
         db,
         update(ProductQuestion)

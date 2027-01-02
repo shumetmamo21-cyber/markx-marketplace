@@ -179,8 +179,9 @@ for (const lang of LANGS) {
   await whom.getByText(r(lang).done).first().waitFor();
   await shop.waitForLoadState('networkidle');
   await look(shop, 'shop-list', lang, main(shop).locator('[aria-labelledby=refused]'));
-  // The buyer, on the product's page and in the cart.
-  const no = fill(lang === 'am' ? '{shop} ከእርስዎ ትዕዛዝ አይቀበልም።' : '{shop} takes no orders from you.', { shop: mine.trade_name });
+  // The buyer, on the product's page and in the cart: said of the number that was confirmed here, and the way goes
+  // on, for somebody else of the family may type their own.
+  const no = fill(lang === 'am' ? '{shop} በዚህ አሳሽ ከተረጋገጠውና በ{ending} ከሚያበቃው ቁጥር ትዕዛዝ አይቀበልም።' : '{shop} takes no orders from the number that ends in {ending}, which was confirmed in this browser.', { shop: mine.trade_name, ending: phone.slice(-4) });
   await guest.goto(`${BASE}/${lang}/p/${listed.product_slug}?variant=${listed.variant_id}`, { waitUntil: 'networkidle' });
   const room = main(guest).locator('[data-room]').first();
   await room.getByText(no).waitFor();
@@ -188,15 +189,21 @@ for (const lang of LANGS) {
   await look(guest, 'buyer-product', lang, room);
   await done(asGuest('PUT', `/api/v1/cart/items/${listed.id}`, { quantity: 1 }), 'the cart');
   await guest.goto(`${BASE}/${lang}/cart`, { waitUntil: 'networkidle' });
-  await says(guest, WORDS[lang].cart.problem_refused);
-  await look(guest, 'buyer-cart', lang);
+  const inCart = main(guest).locator('[data-room]').first();
+  await inCart.getByText(no).waitFor();
+  expect(!(await main(guest).innerText()).includes(WORDS[lang].cart.problem_refused), 'the cart stops whoever sits at this browser');
+  await look(guest, 'buyer-cart', lang, inCart);
+  const typed = (number) => asGuest('POST', `/api/v1/checkout/guest/quote?lang=${lang}`, { guest: { ...who, phone: number }, deliveries });
+  const refused = await typed(phone);
+  expect(refused.status === 409 && refused.body.error.code === 'shop_takes_none_from_you', `with the refused number: ${refused.status}`);
+  expect((await typed(`0944${RUN}`)).status === 200, 'somebody else at the same browser cannot order');
   await beside.goto(`${BASE}/${lang}/p/${listed.product_slug}?variant=${listed.variant_id}`, { waitUntil: 'networkidle' });
   expect(await main(beside).locator('[data-room]').count() === 0, 'somebody else reads it too');
   // What is open goes on; and the shop takes orders from them again.
   await main(shop).getByRole('button', { name: r(lang).again }).first().tap();
   await main(shop).getByText(r(lang).againDone).first().waitFor();
   await guest.goto(`${BASE}/${lang}/cart`, { waitUntil: 'networkidle' });
-  expect(!(await main(guest).innerText()).includes(WORDS[lang].cart.problem_refused), 'the shop takes orders again, and the cart says no');
+  expect(!(await main(guest).innerText()).includes(no), 'the shop takes orders again, and the cart says no');
 }
 await shop.goto(`${BASE}/en${seller}/refused?order=${part.id}`, { waitUntil: 'networkidle' });
 await main(shop).getByText(WORDS.en.report.buyer).tap();
@@ -248,6 +255,6 @@ for (const [page, paths] of [[visitor, [`/am/s/${STORE}`, `/am/p/${listed.produc
 }
 expect(same(LANGS, ['am', 'en']), 'both languages');
 await done(asShop('POST', `/api/v1${seller}/orders/${part.id}/cancel`, { reason: 'The end of the journey (DEMO)' }).then((answer) => (answer.status === 404 || answer.status === 409 || answer.status === 422 ? { status: 200, body: {} } : answer)), 'the end');
-nothingElseWentWrong(Array.from({ length: refusals }, () => ['staff', 401]));
+nothingElseWentWrong([...Array.from({ length: refusals }, () => ['staff', 401]), ['guest', 409], ['guest', 409]]);
 await browser.close();
 console.log('saying no: all steps passed');

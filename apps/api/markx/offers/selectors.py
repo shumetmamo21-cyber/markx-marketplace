@@ -7,7 +7,7 @@ stored (blueprint D.7, G.4).
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from typing import Any
 
@@ -535,7 +535,7 @@ def product_offers(
 
 
 def next_best_offer(
-    db: Session, variant_id: uuid.UUID, *, zone_code: str | None, exclude_seller_id: uuid.UUID
+    db: Session, variant_id: uuid.UUID, *, zone_code: str | None, exclude: Collection[uuid.UUID]
 ) -> dict[str, Any] | None:
     """The best offer in stock for the same variant from another seller, by
     the product page's own ranking (blueprint C-26), or None when there is
@@ -545,7 +545,7 @@ def next_best_offer(
         .join(ProductVariant, ProductVariant.product_id == Product.id)
         .where(ProductVariant.id == variant_id)
     ).first()
-    excluded = db.scalar(select(Store.slug).where(Store.seller_id == exclude_seller_id))
+    excluded = set(db.scalars(select(Store.slug).where(Store.seller_id.in_(exclude))))
     if row is None:
         return None
     try:
@@ -558,7 +558,7 @@ def next_best_offer(
         if (
             offer["in_stock"]
             and offer["takes_orders"]
-            and offer["store_slug"] != excluded
+            and offer["store_slug"] not in excluded
             and _how_near(place, offer) < 2
         ):
             return dict(offer, product_slug=ranked["product_slug"])

@@ -53,14 +53,15 @@ export default async function RefusedPage({ params, searchParams }: PageProps<"/
       ) : null}
       <section aria-labelledby="refused" className="space-y-3">
         <h2 id="refused" className={HEADING}>{r.listTitle}</h2>
+        {said.buyers.length > 1 ? <p className="text-sm text-slate">{r.twice}</p> : null}
         {said.buyers.length ? (
           <ul className="space-y-3">
             {said.buyers.map((one) => (
               <li key={one.id} className={`${CARD} flex flex-wrap items-center justify-between gap-3 p-4`}>
                 <RefusedBuyer sellerId={sellerId} id={one.id} t={words}>
-                  {one.question ? <p lang={langOf(one.question, lang)} className="font-semibold wrap-anywhere">«{one.question}»</p> : one.name ? <p className="font-semibold wrap-anywhere">{one.name}</p> : null}
+                  {one.question ? <p lang={langOf(one.question, lang)} className="font-semibold wrap-anywhere">«{one.question}»</p> : one.name ? <p className="font-semibold wrap-anywhere">{one.name}</p> : one.seller_order_id ? null : <p className="font-semibold">{r.whoAskedOnce}</p>}
                   {one.seller_order_id ? <PageLink href={`/${lang}/seller/${sellerId}/orders/${one.seller_order_id}`} className={LINK}>{fill(t.orders.code, { code: one.order_code ?? "" })}</PageLink> : null}
-                  <p className="text-sm text-slate">{fill(r.since, { date: formatDay(one.refused_at, lang) })}</p>
+                  <p className="text-sm text-slate">{one.until ? fill(r.sinceUntil, { date: formatDay(one.refused_at, lang), until: formatDay(one.until, lang) }) : fill(r.since, { date: formatDay(one.refused_at, lang) })}</p>
                 </RefusedBuyer>
               </li>
             ))}

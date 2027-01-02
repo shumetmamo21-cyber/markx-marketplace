@@ -1374,12 +1374,17 @@ def next_best_offers(db: Session, seller_order: SellerOrder, order: Order) -> li
     zone_code = order.address_snapshot.get("zone_code")
     if zone_code is None and order.delivery_zone_id is not None:
         zone_code = db.get_one(DeliveryZone, order.delivery_zone_id).code
+    buyer = db.get(User, order.buyer_user_id) if order.buyer_user_id is not None else None
+    # Nor a shop that takes nothing from this buyer (D-216).
+    no = refusals.all_who_refuse(
+        db, refusals.buyer(db, buyer, here=None, now=_now(), phones=[order.guest_phone])
+    )
     found = []
     for item in db.scalars(
         select(OrderItem).where(OrderItem.seller_order_id == seller_order.id).order_by(OrderItem.id)
     ):
         offer = offer_selectors.next_best_offer(
-            db, item.variant_id, zone_code=zone_code, exclude_seller_id=seller_order.seller_id
+            db, item.variant_id, zone_code=zone_code, exclude={seller_order.seller_id, *no}
         )
         if offer is not None:
             found.append({"order_item_id": item.id, "quantity": item.quantity, "offer": offer})
@@ -1392,7 +1397,11 @@ def _say_that_it_came_to_nothing(
     """The seller declined or stayed silent. One message to the buyer (D-200): when another shop has
     any of it (C-26) the same message says so, and the order's page shows those offers at the price
     they have when the buyer looks. A guest finds them there as well (D-108)."""
-    elsewhere = 0 if order.buyer_user_id is None else len(next_best_offers(db, seller_order, order))
+    elsewhere = 0
+    if order.buyer_user_id is not None:
+        # As the buyer sees it, and not as whoever declines: each has shops that they do not want to see.
+        with hidden.looking_as(hidden.Owner(user_id=order.buyer_user_id)):
+            elsewhere = len(next_best_offers(db, seller_order, order))
     _notify_buyer(
         db, seller_order, order, template, **({"elsewhere": elsewhere} if elsewhere else {})
     )

@@ -610,6 +610,7 @@ def forget_askers(db: Session, now: datetime) -> int:
         askers = {row.asker_user_id for row in old[start : start + 500]}
         named = [str(one) for one in ids]
         saying_no.keep_hidden_without_a_name(db, ids)
+        saying_no.forget_who_asked(db, ids)
         for values in (
             delete(Notification).where(
                 Notification.user_id.in_(askers),

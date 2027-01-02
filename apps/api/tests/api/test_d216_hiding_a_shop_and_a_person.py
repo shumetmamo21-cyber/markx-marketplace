@@ -13,11 +13,13 @@ from sqlalchemy.orm import Session as DbSession
 from markx.questions import service as questions
 from markx.saying_no import service as saying_no
 from markx.saying_no.models import HiddenShop, HiddenWriter
+from markx.trust.models import Review
 from markx.worker import outbox
-from tests.api.test_d119_email_sign_in import _register
+from tests.api.test_d119_email_sign_in import PASSWORD, _register
+from tests.api.test_reviews import Bought
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
-from tests.factories import add_to_cart, make_listing
+from tests.factories import add_to_cart, join_team, make_listing
 
 HERE = "198.51.100.91"
 
@@ -232,3 +234,115 @@ def test_the_role_for_analysis_reads_none_of_it(db: DbSession) -> None:
         may = db.scalar(text(f"select has_table_privilege('markx_readonly', '{table}', 'select')"))
         assert may is False, table
     assert db.scalar(select(func.count()).select_from(HiddenWriter)) == 0
+
+
+# -- what the review found -----------------------------------------------------------------------------
+
+
+def _search(who: ApiClient, **chosen: Any) -> dict[str, Any] | None:
+    answer = who.get("/search", params={"q": "Galaxy", "lang": "en", **chosen}).json()
+    return dict(answer["results"][0]) if answer["results"] else None
+
+
+def test_filters_and_cards_count_only_what_this_person_sees(bazaar: Bazaar) -> None:
+    """Alpha asks 18,500 birr and Beta 17,900."""
+    who, beside = ApiClient(ip=HERE), ApiClient(ip=HERE)
+    assert _hide(who, "beta").status_code == 200
+    assert _search(who, max_price=1_800_000) is None
+    found = _search(who, min_price=1_800_000)
+    assert found is not None
+    assert (found["min_price_santim"], found["seller_count"]) == (1_850_000, 1)
+    theirs = _search(beside, max_price=1_800_000)
+    assert theirs is not None
+    assert (theirs["min_price_santim"], theirs["seller_count"]) == (1_790_000, 2)
+
+
+def test_what_only_a_hidden_shop_has_in_stock_is_not_in_stock(bazaar: Bazaar) -> None:
+    for offer in (bazaar.b128,):
+        bazaar.b.put(f"/seller/{bazaar.b_id}/offers/{offer['id']}/stock", json={"on_hand": 0})
+    outbox.drain(limit=None)
+    who, beside = bazaar.buyer()[0], ApiClient()
+    assert _hide(who).status_code == 200
+    assert _search(who, in_stock=True) is None
+    there = _search(who)
+    assert there is not None
+    assert (there["in_stock"], there["offer_count"]) == (False, 1)
+    assert _search(beside, in_stock=True) is not None
+    # Nor does a shop whose bill is late make it one that can be had.
+    assert bazaar.product["slug"] not in {
+        one["slug"]
+        for row in ("popular", "newest", "best_prices")
+        for one in who.get("/search/home", params={"lang": "en"}).json()[row]
+    }
+
+
+def test_what_was_not_found_because_it_is_hidden_is_no_gap(bazaar: Bazaar, db: DbSession) -> None:
+    who = bazaar.buyer()[0]
+    _hide(who)
+    assert _found(who, "lamp") == []
+    db.rollback()
+    missing = db.execute(
+        text("select count(*) from search_queries where normalized = 'lamp' and result_count = 0")
+    ).scalar_one()
+    assert missing == 0
+
+
+def test_hidden_words_stay_hidden_when_their_writer_goes(bazaar: Bazaar, db: DbSession) -> None:
+    bought = Bought(bazaar, [(bazaar.a128, 1)])
+    writer, reader = bought.buyer, bazaar.buyer()[0]
+    question = _asked(bazaar, writer, "Are you thieves?")
+    wrote = bought.review(bought.items()[0], body="Thieves, all of them.")
+    assert wrote.status_code in (200, 201), wrote.text
+    review = db.scalars(select(Review.id)).one()
+    assert "Are you thieves?" in _read(bazaar, reader)
+    assert reader.post("/hidden/people", json={"question_id": question}).status_code == 200
+    assert "Are you thieves?" not in _read(bazaar, reader)
+    user_id = uuid.UUID(writer.get("/me").json()["id"])
+    saying_no.forget_a_writer(db, user_id)
+    db.execute(text("delete from hidden_writers where writer_user_id = :u"), {"u": user_id})
+    db.execute(
+        text("update product_questions set asker_user_id = null where asker_user_id = :u"),
+        {"u": user_id},
+    )
+    db.commit()
+    assert "Are you thieves?" not in _read(bazaar, reader)
+    shown = reader.get(f"/catalog/products/{bazaar.product['slug']}/reviews").json()
+    assert str(review) not in str(shown)
+    rows = db.scalars(select(HiddenWriter)).all()
+    assert {(row.writer_user_id, row.question_id is None, row.review_id) for row in rows} == {
+        (None, False, None), (None, True, review),
+    }  # fmt: skip
+    assert len(reader.get("/hidden").json()["people"]) == 2
+
+
+def test_an_unusual_cookie_switches_nothing_off_and_whoever_works_there_sees_the_shop(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    from markx.saying_no import hidden
+
+    visitor = ApiClient(ip=HERE)
+    _hide(visitor)
+    mine = "; ".join(f"{name}={value}" for name, value in visitor.http.cookies.items())
+    strange = f'consent={{"a": "b c"}}; {mine}'.encode("latin-1")
+    session, browser = hidden._from([(b"cookie", strange)])
+    assert (session, browser is not None) == (None, True)
+    # Somebody hid a shop, and works there later.
+    later = bazaar.buyer()[0]
+    _hide(later)
+    assert later.get("/catalog/stores/alpha").status_code == 404
+    join_team(bazaar.a, bazaar.a_id, later)
+    assert later.get("/catalog/stores/alpha").status_code == 200
+
+
+def test_after_signing_in_the_cart_has_nothing_of_a_hidden_shop(bazaar: Bazaar) -> None:
+    account = ApiClient()
+    _register(account, "cart@example.com")
+    add_to_cart(account, bazaar.a128["id"])
+    add_to_cart(account, bazaar.b128["id"])
+    browser = ApiClient(ip=HERE)
+    _hide(browser)
+    signed = browser.post(
+        "/auth/email/sign-in", json={"email": "cart@example.com", "password": PASSWORD}
+    )
+    assert signed.status_code == 200, signed.text
+    assert [group["store_slug"] for group in browser.get("/cart").json()["groups"]] == ["beta"]

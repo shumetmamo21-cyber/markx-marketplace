@@ -18477,6 +18477,7 @@
                 "type": "null"
               }
             ],
+            "description": "None as well once it is forgotten who asked it: then neither order nor question is named.",
             "title": "Question"
           },
           "refused_at": {
@@ -18495,6 +18496,19 @@
               }
             ],
             "title": "Seller Order Id"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of somebody without an account the number is refused, for some time (P-216-8).",
+            "title": "Until"
           }
         },
         "required": [
@@ -18503,7 +18517,8 @@
           "order_code",
           "name",
           "question",
-          "refused_at"
+          "refused_at",
+          "until"
         ],
         "title": "RefusedBuyerOut",
         "type": "object"

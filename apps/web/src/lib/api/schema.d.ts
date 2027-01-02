@@ -15609,7 +15609,10 @@ export interface components {
             name: string | null;
             /** Order Code */
             order_code: string | null;
-            /** Question */
+            /**
+             * Question
+             * @description None as well once it is forgotten who asked it: then neither order nor question is named.
+             */
             question: string | null;
             /**
              * Refused At
@@ -15618,6 +15621,11 @@ export interface components {
             refused_at: string;
             /** Seller Order Id */
             seller_order_id: string | null;
+            /**
+             * Until
+             * @description Of somebody without an account the number is refused, for some time (P-216-8).
+             */
+            until: string | null;
         };
         /**
          * RefusedLatelyOut

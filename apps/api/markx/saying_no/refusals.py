@@ -3,7 +3,8 @@
 A shop may say no to a buyer who ordered or asked there before. It holds for the account, and for the phone
 number: that which Telegram confirmed for the account or for the order, and that with which somebody without
 an account ordered. It never holds for a browser or an internet connection, which an honest neighbour may
-share. What is open goes on. The buyer reads that this shop takes no orders from them as early as MarkX
+share; and for a number only for some time, and no longer than it is that person's, for the phone company
+gives a number to somebody else one day. What is open goes on. The buyer reads that this shop takes no orders from them as early as MarkX
 knows who they are, and never why.
 
 A shop may also say that it takes only orders with a confirmed phone number, for all of them or from a sum
@@ -15,7 +16,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from sqlalchemy import or_, select
@@ -27,7 +28,16 @@ from markx.saying_no.models import BuyerRefusal
 
 Language = Literal["en", "am"]
 
+# PROVISIONAL (P-216-8): so long a number alone is refused. An account is for as long as the shop says so.
+A_NUMBER_COUNTS = timedelta(days=180)
+
 WORDS: dict[str, dict[str, str]] = {
+    # Before anything is typed a browser says only which number was confirmed there, and not who sits at it.
+    "refuses_number": {
+        "en": "{shop} takes no orders from the number that ends in {ending}, which was confirmed in this "
+        "browser.",
+        "am": "{shop} በዚህ አሳሽ ከተረጋገጠውና በ{ending} ከሚያበቃው ቁጥር ትዕዛዝ አይቀበልም።",
+    },
     "refuses": {
         "en": "{shop} takes no orders from you.",
         "am": "{shop} ከእርስዎ ትዕዛዝ አይቀበልም።",
@@ -74,13 +84,15 @@ def buyer(
     db: Session, user: User | None, *, here: bytes | None, now: datetime,
     phones: Iterable[str | None] = (),
 ) -> Buyer:  # fmt: skip
-    """`here`: the browser, for the number that Telegram gave it. `phones`: what was typed for this order.
-    Typed by somebody whose own number is confirmed, it says who gets the goods, and not who orders: an
-    honest person may send something to whomever the shop has refused."""
+    """`phones`: what was typed for this order. Typed by somebody whose own number is confirmed, it says who
+    gets the goods, and not who orders: an honest person may send something to whomever the shop has refused.
+    `here`: the browser, for the number that Telegram gave it, where an order has none on it: once one is
+    typed, that one alone counts, for a family shares a browser."""
     from markx.orders import number
 
     own = user.phone if user is not None else None
-    known = [own] if own else [number.confirmed_here(db, here, now), *phones]
+    typed = [one for one in phones if one]
+    known: list[str | None] = [own] if own else [*typed] or [number.confirmed_here(db, here, now)]
     return Buyer(
         user.id if user is not None else None,
         frozenset(number.number_ref(one) for one in known if one),
@@ -96,20 +108,42 @@ def _is(who: Buyer) -> Any:
 
 def who_refuse(db: Session, who: Buyer, sellers: Collection[uuid.UUID]) -> set[uuid.UUID]:
     """Which of these shops take nothing from this buyer."""
-    if not who or not sellers:
+    return _refused_by(db, who, BuyerRefusal.seller_id.in_(set(sellers))) if sellers else set()
+
+
+def all_who_refuse(db: Session, who: Buyer) -> set[uuid.UUID]:
+    return _refused_by(db, who)
+
+
+def _refused_by(db: Session, who: Buyer, *these: Any) -> set[uuid.UUID]:
+    from markx.orders import number
+
+    if not who:
         return set()
-    return set(
-        db.scalars(
-            select(BuyerRefusal.seller_id).where(
-                BuyerRefusal.seller_id.in_(set(sellers)), BuyerRefusal.ended_at.is_(None), _is(who)
-            )
+    since = datetime.now(UTC) - A_NUMBER_COUNTS
+    found = set()
+    for seller_id, user_id, phone_hash, at, phone in db.execute(
+        select(
+            BuyerRefusal.seller_id, BuyerRefusal.user_id, BuyerRefusal.phone_hash,
+            BuyerRefusal.created_at, User.phone,
         )
-    )  # fmt: skip
+        .outerjoin(User, User.id == BuyerRefusal.user_id)
+        .where(BuyerRefusal.ended_at.is_(None), _is(who), *these)
+    ):  # fmt: skip
+        # The number of an account that has another one by now, or none, is somebody else's.
+        still = user_id is None or (phone is not None and number.number_ref(phone) == phone_hash)
+        if (user_id is not None and user_id == who.user_id) or (at > since and still):
+            found.add(seller_id)
+    return found
 
 
 def refusal_words(shop: str, language: Language, *, rest: bool) -> list[str]:
     words = [WORDS["refuses"][language].format(shop=shop)]
     return [*words, WORDS["refuses_rest"][language]] if rest else words
+
+
+def refused_number_words(shop: str, ending: str, language: Language) -> list[str]:
+    return [WORDS["refuses_number"][language].format(shop=shop, ending=ending)]
 
 
 def refused(shop: str, language: Language, *, rest: bool) -> Conflict:

@@ -4,16 +4,18 @@ fails on the code before."""
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import User
 from markx.audit.models import AuditLog
 from markx.core import settings_store
+from markx.questions import service as questions
+from markx.saying_no import refusals
 from markx.saying_no import service as saying_no
 from markx.saying_no.models import BuyerRefusal, HiddenShop
 from tests.api.test_d108_guest_checkout import RIDER, _choices, _guest, _place
@@ -126,11 +128,14 @@ def test_a_number_without_an_account_is_refused_wherever_it_is_typed(bazaar: Baz
     assert (refused.status_code, error_code(refused)) == (409, "shop_takes_none_from_you")
     assert _words(refused) == [NO]
     assert _quote(elsewhere, bazaar, phone="0911777002").status_code == 200
-    # Confirmed in this browser, it is known before anything is typed.
+    # Confirmed in this browser, it is said before anything is typed.
     _confirm(elsewhere, "251911777001")
     told = _room(elsewhere, offer_id=bazaar.a128["id"])
     # And no word that the number would help, or has to stand in the order.
-    assert (told["words"], told["confirm"], told["confirmed"]) == ([NO], None, None)
+    assert (told["words"], told["confirm"], told["confirmed"]) == (
+        ["Alpha takes no orders from the number that ends in 7001, which was confirmed in this browser."],
+        None, None,
+    )  # fmt: skip
 
 
 def test_whoever_asked_there_asks_nothing_more_and_orders_nothing(bazaar: Bazaar) -> None:
@@ -260,7 +265,8 @@ def test_three_shops_make_staff_look_and_nobody_is_shut_out_by_it(
     _refuse(bazaar, _ordered(bazaar, bazaar.buyer()))
     (shop,) = bazaar.staff.get(path).json()["shops"]
     assert (shop["store_slug"], shop["buyers"]) == ("alpha", 2)
-    assert saying_no.to_look_at(db, datetime.now(UTC)) == 2
+    found = saying_no.for_staff(db, datetime.now(UTC))
+    assert (len(found["buyers"]), len(found["shops"])) == (1, 1)
 
 
 def test_a_shop_reports_a_buyer_and_a_buyer_whoever_wrote(bazaar: Bazaar) -> None:
@@ -326,3 +332,170 @@ def test_it_goes_with_the_account(bazaar: Bazaar, db: DbSession) -> None:
     leaving._forget_person(db, user, datetime.now(UTC))
     db.commit()
     assert [db.scalar(select(func.count()).select_from(one)) for one in tables] == [0, 0]
+
+
+# -- what the review found -----------------------------------------------------------------------------
+
+
+def _asks(bazaar: Bazaar, client: ApiClient, words: str) -> str:
+    asked = client.post(
+        f"/catalog/products/{bazaar.product['slug']}/questions",
+        json={"store_slug": "alpha", "question": words, "idempotency_key": uuid.uuid4().hex},
+    )
+    assert asked.status_code == 201, asked.text
+    return str(asked.json()[0]["id"])
+
+
+def _whom(bazaar: Bazaar, **which: str) -> dict[str, Any]:
+    return dict(bazaar.a.get(f"{_path(bazaar)}/whom", params=which).json())
+
+
+def _guest_part(bazaar: Bazaar, phone: str, ip: str) -> dict[str, Any]:
+    """An order without an account, as the shop has it."""
+    guest = ApiClient(ip=ip)
+    add_to_cart(guest, bazaar.b128["id"] if phone.startswith("09119") else bazaar.a128["id"])
+    placed = _place(guest, bazaar, phone=phone)
+    assert placed.status_code == 201, placed.text
+    orders = bazaar.a.get(f"/seller/{bazaar.a_id}/orders").json()
+    return next(one for one in orders if one["order_code"] == placed.json()["order_code"])
+
+
+def test_a_shop_never_learns_from_it_who_asked(bazaar: Bazaar) -> None:
+    """An order and a question answer each for themselves, whichever is refused first (D-172)."""
+    who, other = bazaar.buyer(), bazaar.buyer()
+    question = _asks(bazaar, who[0], "Is it stolen?")
+    _asks(bazaar, other[0], "Is it new?")
+    order = _ordered(bazaar, who)
+    part = order["seller_orders"][0]["id"]
+    _refuse(bazaar, order)
+    assert _whom(bazaar, question_id=question)["refused"] is False
+    said = bazaar.a.post(_path(bazaar), json={"question_id": question}).json()["buyers"]
+    # A row of its own, which names nothing of the order.
+    assert [(one["order_code"], one["question"]) for one in said] == [
+        (None, "Is it stolen?"), (order["code"], None),
+    ]  # fmt: skip
+    # The other way round, and by the number of somebody that the shop typed itself.
+    second = bazaar.buyer()
+    asked = _asks(bazaar, second[0], "And this?")
+    bazaar.a.post(_path(bazaar), json={"question_id": asked})
+    assert _whom(bazaar, seller_order_id=part)["refused"] is True
+    third = bazaar.buyer()
+    phone = "0" + str(third[0].get("/me").json()["phone"]).removeprefix("+251")
+    unknown = _asks(bazaar, third[0], "Whose is it?")
+    own = _guest_part(bazaar, phone, "198.51.100.94")
+    bazaar.a.post(_path(bazaar), json={"seller_order_id": own["id"]})
+    assert _whom(bazaar, question_id=unknown)["refused"] is False
+    # Each is taken back by itself: until both are, the shop takes nothing.
+    by_question = next(one for one in said if one["question"])
+    bazaar.a.delete(f"{_path(bazaar)}/{by_question['id']}")
+    assert _room(who[0], offer_id=bazaar.a128["id"])["words"] == [NO]
+
+
+def test_after_ninety_days_nothing_says_which_question_it_was(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    who = bazaar.buyer()
+    question = _asks(bazaar, who[0], "Is it real?")
+    bazaar.a.post(_path(bazaar), json={"question_id": question})
+    questions.forget_askers(db, datetime.now(UTC) + timedelta(days=91))
+    db.commit()
+    (row,) = db.scalars(select(BuyerRefusal)).all()
+    assert (row.question_id, row.seller_order_id) == (None, None)
+    # It still holds, and the shop can take it back.
+    assert _room(who[0], offer_id=bazaar.a128["id"])["words"] == [NO]
+    (listed,) = bazaar.a.get(_path(bazaar)).json()["buyers"]
+    assert (listed["question"], listed["order_code"], listed["name"]) == (None, None, None)
+    assert bazaar.a.delete(f"{_path(bazaar)}/{listed['id']}").json()["buyers"] == []
+
+
+def test_a_family_that_shares_a_browser_orders_with_the_own_number(bazaar: Bazaar) -> None:
+    his = _guest_part(bazaar, "0911777011", HERE)
+    bazaar.a.post(_path(bazaar), json={"seller_order_id": his["id"]})
+    shared = ApiClient(ip=HERE)
+    _confirm(shared, "251911777011")
+    add_to_cart(shared, bazaar.a128["id"])
+    # Said of the number, and nothing stands in the way of the cart.
+    (line,) = shared.get("/cart").json()["groups"][0]["items"]
+    assert line["problem"] is None
+    assert "the number that ends in 7011" in _room(shared)["words"][0]
+    assert _quote(shared, bazaar, phone="0911777012").status_code == 200
+    refused = _quote(shared, bazaar, phone="0911777011")
+    assert error_code(refused) == "shop_takes_none_from_you"
+
+
+def test_a_number_that_belongs_to_somebody_else_by_now_is_taken(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    """The phone company gives a number to somebody else one day."""
+    guest = _guest_part(bazaar, "0911777021", HERE)
+    bazaar.a.post(_path(bazaar), json={"seller_order_id": guest["id"]})
+    (listed,) = bazaar.a.get(_path(bazaar)).json()["buyers"]
+    assert listed["until"] is not None
+    new = ApiClient(ip="198.51.100.95")
+    add_to_cart(new, bazaar.a128["id"])
+    assert error_code(_quote(new, bazaar, phone="0911777021")) == "shop_takes_none_from_you"
+    long_ago = datetime.now(UTC) - refusals.A_NUMBER_COUNTS - timedelta(hours=1)
+    db.execute(update(BuyerRefusal).values(created_at=long_ago))
+    db.commit()
+    assert _quote(new, bazaar, phone="0911777021").status_code == 200
+    assert bazaar.a.get(_path(bazaar)).json()["buyers"] == []
+
+    # An account is refused for as long as the shop says so, and its number only while it has it.
+    who = bazaar.buyer()
+    phone = str(who[0].get("/me").json()["phone"])
+    _refuse(bazaar, _ordered(bazaar, who))
+    (listed,) = bazaar.a.get(_path(bazaar)).json()["buyers"]
+    assert listed["until"] is None
+    typed = "0" + phone.removeprefix("+251")
+    assert error_code(_quote(new, bazaar, phone=typed)) == "shop_takes_none_from_you"
+    db.execute(update(User).where(User.phone == phone).values(phone="+251911777029"))
+    db.commit()
+    assert _quote(new, bazaar, phone=typed).status_code == 200
+    assert _room(who[0], offer_id=bazaar.a128["id"])["words"] == [NO]
+
+
+def test_another_shop_is_named_as_the_buyer_sees_it(bazaar: Bazaar, db: DbSession) -> None:
+    """The message after "Decline" is written while somebody of the shop looks."""
+
+    def told(buyer: tuple[ApiClient, str]) -> int:
+        order = _ordered(bazaar, buyer)
+        part = order["seller_orders"][0]["id"]
+        declined = bazaar.a.post(
+            f"/seller/{bazaar.a_id}/orders/{part}/decline", json={"reason": "None left"}
+        )
+        assert declined.status_code == 200, declined.text
+        news = buyer[0].get("/me/notifications").json()
+        mine = next(one for one in news if one["template"] == "order.seller_declined")
+        return int(mine["params"].get("elsewhere", 0))
+
+    assert told(bazaar.buyer()) == 1
+    # Whoever declines has hidden the rival: the buyer still hears of it.
+    assert bazaar.a.post("/hidden/shops", json={"store_slug": "beta"}).status_code == 200
+    assert told(bazaar.buyer()) == 1
+    # The buyer has hidden it, or it takes nothing from them: it is not named.
+    hides = bazaar.buyer()
+    assert hides[0].post("/hidden/shops", json={"store_slug": "beta"}).status_code == 200
+    assert told(hides) == 0
+    refused = bazaar.buyer()
+    user_id = uuid.UUID(refused[0].get("/me").json()["id"])
+    db.add(BuyerRefusal(seller_id=uuid.UUID(bazaar.b_id), user_id=user_id))
+    db.commit()
+    assert told(refused) == 0
+
+
+def test_staff_see_the_same_person_with_and_without_an_account(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    who = bazaar.buyer()
+    _refuse(bazaar, _ordered(bazaar, who))
+    (mine,) = db.scalars(select(BuyerRefusal)).all()
+    _, c_id = make_seller(bazaar.staff, "0911000003", tin="0000000003", trade_name="Gamma", contact_phone="0911000003")  # fmt: skip
+    for seller_id, user_id in ((bazaar.b_id, None), (c_id, mine.user_id)):
+        db.add(
+            BuyerRefusal(
+                seller_id=uuid.UUID(seller_id), user_id=user_id, phone_hash=mine.phone_hash
+            )
+        )
+    db.commit()
+    (buyer,) = bazaar.staff.get("/admin/buyers-refused").json()["buyers"]
+    assert len(buyer["shops"]) == 3

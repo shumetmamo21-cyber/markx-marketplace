@@ -140,6 +140,7 @@ def _published(db: Session, subject_condition: Any, before: uuid.UUID | None, li
             subject_condition,
             Review.moderation_status == ReviewStatus.PUBLISHED,
             hidden.readable(db, Review.buyer_user_id),
+            Review.id.not_in(hidden.seen(db).reviews),
         )
         .order_by(Review.id.desc())
         .limit(limit)

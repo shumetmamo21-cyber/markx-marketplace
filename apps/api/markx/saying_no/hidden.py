@@ -15,15 +15,16 @@ Staff see everything. So does a message that goes out for nobody in particular.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from http.cookies import CookieError, SimpleCookie
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, or_, select, true
 from sqlalchemy.orm import Session
+from starlette.requests import cookie_parser
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from markx.core.cookies import name_of
@@ -37,9 +38,10 @@ class Hidden:
     shops: frozenset[uuid.UUID] = frozenset()
     writers: frozenset[uuid.UUID] = frozenset()
     questions: frozenset[uuid.UUID] = frozenset()
+    reviews: frozenset[uuid.UUID] = frozenset()
 
     def __bool__(self) -> bool:
-        return bool(self.shops or self.writers or self.questions)
+        return bool(self.shops or self.writers or self.questions or self.reviews)
 
 
 NOTHING = Hidden()
@@ -63,6 +65,7 @@ class _Looks:
     """One request."""
 
     headers: Sequence[tuple[bytes, bytes]] = ()
+    owner: Owner | None = None
     found: Hidden | None = None
 
 
@@ -81,12 +84,8 @@ def _from(headers: Sequence[tuple[bytes, bytes]]) -> tuple[str | None, str | Non
         if name == b"authorization" and value[:7].lower() == b"bearer ":
             session = value[7:].decode("latin-1").strip() or None
         elif name == b"cookie":
-            jar: SimpleCookie = SimpleCookie()
-            try:
-                jar.load(value.decode("latin-1"))
-            except CookieError:
-                continue
-            said = {key: one.value for key, one in jar.items()}
+            # As every other part of the API reads them: one unusual cookie must not hide the others.
+            said = cookie_parser(value.decode("latin-1"))
             session = session or said.get(name_of("session")) or None
             if said.get(name_of("hides")):
                 browser = said.get(name_of("browser")) or None
@@ -132,15 +131,40 @@ def _who(db: Session, looks: _Looks) -> Owner | None:
 
 
 def of(db: Session, owner: Owner) -> Hidden:
-    shops = db.scalars(select(HiddenShop.seller_id).where(owner.of(HiddenShop)))
+    from markx.sellers.models import SellerMember
+
+    shops = select(HiddenShop.seller_id).where(owner.of(HiddenShop))
+    if owner.user_id is not None:
+        # Whoever works for a shop by now sees it.
+        shops = shops.where(
+            HiddenShop.seller_id.not_in(
+                select(SellerMember.seller_id).where(
+                    SellerMember.user_id == owner.user_id, SellerMember.is_active
+                )
+            )
+        )
+    of_ = HiddenWriter
     people = db.execute(
-        select(HiddenWriter.writer_user_id, HiddenWriter.question_id).where(owner.of(HiddenWriter))
+        select(of_.writer_user_id, of_.question_id, of_.review_id).where(owner.of(of_))
     ).all()
     return Hidden(
-        frozenset(shops),
-        frozenset(writer for writer, _ in people if writer is not None),
-        frozenset(question for _, question in people if question is not None),
+        frozenset(db.scalars(shops)),
+        frozenset(row.writer_user_id for row in people if row.writer_user_id is not None),
+        frozenset(row.question_id for row in people if row.question_id is not None),
+        frozenset(row.review_id for row in people if row.review_id is not None),
     )
+
+
+@contextmanager
+def looking_as(owner: Owner) -> Iterator[None]:
+    """What is written for somebody while another one acts: a buyer's message, when the shop declines."""
+    looks = _Looks()
+    looks.owner = owner
+    token = _looks.set(looks)
+    try:
+        yield
+    finally:
+        _looks.reset(token)
 
 
 def seen(db: Session) -> Hidden:
@@ -149,7 +173,7 @@ def seen(db: Session) -> Hidden:
     if looks is None:
         return NOTHING
     if looks.found is None:
-        owner = _who(db, looks)
+        owner = looks.owner or _who(db, looks)
         looks.found = of(db, owner) if owner is not None else NOTHING
     return looks.found
 

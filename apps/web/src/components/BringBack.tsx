@@ -16,6 +16,16 @@ export function BringBack({ of, about, main = false, t }: { of: { id: string } |
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
+  // On the shop's own page this goes, and the shop comes: whoever goes by keyboard or by ear stands on its name.
+  const came = useRef(false);
+  useEffect(() => () => {
+    if (!came.current) return;
+    setTimeout(() => {
+      const name = document.querySelector<HTMLElement>("main h1");
+      name?.setAttribute("tabindex", "-1");
+      name?.focus({ preventScroll: true });
+    });
+  }, []);
   const back = async () => {
     setBusy(true);
     setFailed("");
@@ -25,6 +35,7 @@ export function BringBack({ of, about, main = false, t }: { of: { id: string } |
     setBusy(false);
     // Brought back already, in another tab: the page says how it stands.
     if (error && errorCode(error) !== "hidden_not_found") return setFailed(errorCode(error));
+    came.current = main;
     tellNextPage("brought-back");
     window.dispatchEvent(new Event("markx:brought-back"));
     router.refresh();
