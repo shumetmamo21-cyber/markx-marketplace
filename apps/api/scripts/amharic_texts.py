@@ -61,6 +61,7 @@ SHOP_FRONT = {
     "/invitation": "invited.title",
     "/rules/[kind]": "reading.at.rule",
     "/help": "help.title",
+    "/hidden": "hidden.title",
     "/[...missing]": "reading.at.notFound",
     "/reading": "reading.title",
 }
@@ -91,6 +92,7 @@ SELLER_CENTRE = {
     "/seller/[sellerId]/reviews": "seller.reviewsTitle",
     "/seller/[sellerId]/questions": "questions.shopTitle",
     "/seller/[sellerId]/performance": "seller.performanceTitle",
+    "/seller/[sellerId]/refused": "refusing.nav",
     "/seller/[sellerId]/team": "seller.teamTitle",
     "/seller/[sellerId]/store": "seller.storeTitle",
     "/seller/[sellerId]/hours": "hours.title",
@@ -116,6 +118,7 @@ STAFF_AREA = {
     "/admin/sellers/[id]": "admin.navSellers",
     "/admin/invitations": "admin.navInvitations",
     "/admin/shops-to-call": "admin.navToCall",
+    "/admin/shut-out": "refusing.staffTitle",
     "/admin/products": "admin.navProducts",
     "/admin/products/new": "admin.productNew",
     "/admin/products/[id]": "admin.navProducts",

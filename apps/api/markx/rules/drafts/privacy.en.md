@@ -65,6 +65,8 @@
 - The list of where you are signed in: 90 days after each ends. Records of emails with news of an order, and of sent Telegram messages: 90 days. When a guest keeps an order, that a message was sent stays with the order, without the number or address.
 - The phone number you left when you asked for a product: 90 days after the answer.
 - That it was you who asked a shop a question: 90 days. The question and the answer stay without you.
+- The shops and people that you have hidden: until you show them again, or until your account is deleted. Without an account: one year after you hid something last. Nobody is told; of a person the list says only about which product they wrote.
+- That a shop takes no more orders from you: until the shop takes it back, and then that it was so, until your account is deleted. For an order as a guest [[brand]] keeps your number for it in a form that cannot be read back.
 - The Telegram number and the email address where a guest keeps an order: 30 days after the order has ended; when it never ends, 30 days after its link stops working.
 - Where a phone is reached that said yes to news: until you say no more or sign out there, or until it is not reached any more, and a day longer at most. For an order as a guest: 30 days after the order has ended.
 - That somebody said "This is not mine" at an address: 30 days, in a form that cannot be read back.
@@ -83,6 +85,7 @@
 - That you are signed in: for 90 days, or until you have not used [[brand]] for 30 days. [[brand]]'s staff: for at most 12 hours.
 - That this browser is known to you: one year. An order with a phone number that nobody has confirmed is counted for this browser too, so that one browser cannot hold a shop's goods with many numbers.
 - Your cart as a visitor: 30 days.
+- That you have hidden something without an account: one year after you hid something last.
 - Your language, and the town or the area where your goods should go, once you have said it: one year.
 - For some minutes: the steps of signing in with Telegram.
 - When you sign in with Google: a secret of this one sign-in, until it is done, for at most an hour.

@@ -51,7 +51,7 @@ export function guideSteps(t: Texts, lang: Locale, rules: Rules): GuideStep[] {
       // There is no reminder when it would come before the order does.
       rules.response_reminder_minutes < rules.response_window_minutes ? say(lang, g.answerReminder, { reminder: rules.response_reminder_minutes }) : null,
       g.answerHours, g.answerRest, say(lang, g.answerAway, { days: rules.away_days_at_most }),
-      g.answer2, g.answer3, g.answer4, rules.away_after_unanswered ? say(lang, g.answerPass, { orders: rules.away_after_unanswered }) : null, g.answer5, rules.emails_are_sent ? g.answer5email : null, g.answer5made,
+      g.answer2, g.answer3, g.answer4, g.answerRefuse, rules.away_after_unanswered ? say(lang, g.answerPass, { orders: rules.away_after_unanswered }) : null, g.answer5, rules.emails_are_sent ? g.answer5email : null, g.answer5made,
     ]],
     ["questions", g.askTitle, [g.askWhat, g.askWho, g.askNot, say(lang, g.askWaits, { hours: rules.question_waits_hours })]],
     ["pack", g.packTitle, [g.pack1, g.packLate, g.pack2, g.pack3, say(lang, g.pack4, { days: rules.fulfilment_days })]],
@@ -114,7 +114,7 @@ export function helpAnswers(t: Texts, lang: Locale, rules: Rules | undefined): G
         : [h.lostText, h.lostStaff, rules.telegram_removal_wait_days ? say(lang, h.lostWait, { wait: rules.telegram_removal_wait_days }) : null, h.lostAddStaff]],
     );
   }
-  answers.push(["data", h.dataTitle, [h.dataText]], ["sell", h.sellTitle, [rules?.sellers_by_invitation ? t.guide.openInvite : null, h.sellText]]);
+  answers.push(["hide", h.hideTitle, [h.hideText, h.hideRefused]], ["data", h.dataTitle, [h.dataText]], ["sell", h.sellTitle, [rules?.sellers_by_invitation ? t.guide.openInvite : null, h.sellText]]);
   return answers.filter(([, title]) => title).map(([id, title, lines]) => ({ id, title, lines: lines.filter((line) => line) as string[] }));
 }
 
@@ -126,7 +126,7 @@ export function helpGroups(t: Texts, answers: GuideStep[]): { id: string; title:
     ["finding-and-ordering", h.groupOrdering, ["order", "guest", "lost-order", "hours", "ask"]],
     ["delivery-and-payment", h.groupDelivery, ["delivery", "pay", "code", "digital"]],
     ["returns-and-problems", h.groupProblems, ["problem", "no-answer", "cancel", "received"]],
-    ["your-account", h.groupAccount, ["sign-in", "telegram", "lost-telegram", "data"]],
+    ["your-account", h.groupAccount, ["sign-in", "telegram", "lost-telegram", "hide", "data"]],
     ["selling", h.groupSelling, ["sell"]],
   ];
   return groups.map(([id, title, ids]) => ({ id, title, answers: ids.flatMap((one) => answers.filter((answer) => answer.id === one)) })).filter((group) => group.answers.length);

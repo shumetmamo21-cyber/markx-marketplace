@@ -40,7 +40,7 @@ export default async function ShutOutPage({ params }: PageProps<"/[lang]/admin/s
         ) : <p>{r.staffNone}</p>}
       </section>
       <section aria-labelledby="shops" className="space-y-3">
-        <h2 id="shops" className={HEADING}>{fill(r.staffShops, { count: all.of_buyers })}</h2>
+        <h2 id="shops" className={HEADING}>{fill(r.staffShops, { count: all.of_buyers, days: all.days })}</h2>
         {all.shops.length ? (
           <ul className="space-y-3">
             {all.shops.map((one) => (

@@ -327,6 +327,7 @@ await look(shop, 'shop', `/seller/${id}/listings/new`, { before: () => chosen(sh
 await look(shop, 'shop', `/seller/${id}/listings/new`, { before: () => chosen(shop, 'selling', 'digital') });
 await ok(asBuyer('POST', `/api/v1/catalog/products/${line.product_slug}/questions`, { store_slug: 'merkato-mobile', question: 'Is it there today?', idempotency_key: `journey-at-the-field-${RUN}` }), 'a question');
 for (const page of ['offers', 'store', 'hours', 'payout', 'buyers-pay', 'team', 'questions', 'legal', 'reviews']) await look(shop, 'shop', `/seller/${id}/${page}`);
+await look(shop, 'shop', `/seller/${id}/refused`, { before: () => chosen(shop, 'when', 'sum') });
 await look(shop, 'shop', `/seller/${id}/documents`, { none: 'photos only' });
 await look(shop, 'shop', `/seller/${id}/posts`, { none: 'without a draft; posts.mjs looks at one' });
 await look(shop, 'shop', `/seller/${id}/delivery`, { before: async (lang) => {

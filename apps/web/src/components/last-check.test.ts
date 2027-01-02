@@ -14,6 +14,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}) }));
 vi.mock("@/lib/messages", () => ({ getMessages: async (lang: string) => (lang === "am" ? am : en) }));
 vi.mock("@/lib/api/server", () => ({ serverApi: async () => ({ GET: async () => ({ data: undefined, response: { status: 200 } }) }) }));
+vi.mock("@/lib/session", () => ({ hidesSomething: async () => false }));
 vi.mock("@/lib/here", () => ({ myPlace: async () => null }));
 
 describe("a shop that has just closed", () => {

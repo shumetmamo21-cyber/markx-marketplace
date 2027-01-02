@@ -28,18 +28,18 @@ const ALL = {
   shops: ["sellers", "for-shops", "invitations", "shops-to-call"],
   products: ["products", "catalog", "listings", "channels", "pictures", "asked-for", "reviews", "questions", "reports", "setup"],
   money: ["bills", "fees", "exports"],
-  people: ["accounts", "data-requests", "staff"],
+  people: ["accounts", "shut-out", "data-requests", "staff"],
   site: ["before-customers", "dashboard", "ops", "search", "places", "delivery", "settings", "audit", "rules", "amharic"],
 };
 const EXPECTED: Record<string, Record<string, string[]>> = {
   super_admin: ALL,
   operations: {
     orders: ALL.orders, shops: ALL.shops, products: ["listings", "channels", "pictures", "asked-for", "reviews", "questions", "reports"],
-    people: ["accounts", "data-requests"], site: ["dashboard", "ops", "places", "delivery", "settings", "rules", "amharic"],
+    people: ["accounts", "shut-out", "data-requests"], site: ["dashboard", "ops", "places", "delivery", "settings", "rules", "amharic"],
   },
   support: {
     orders: ["problems", "orders", "without-sale"], shops: ["shops-to-call"], products: ["asked-for", "reviews", "questions", "reports"],
-    people: ["accounts", "data-requests"], site: ["dashboard", "ops", "rules", "amharic"],
+    people: ["accounts", "shut-out", "data-requests"], site: ["dashboard", "ops", "rules", "amharic"],
   },
   catalogue: { products: ALL.products, site: ["search", "rules", "amharic"] },
   finance: { orders: ["orders"], money: ALL.money, site: ["dashboard", "ops", "audit", "rules", "amharic"] },
@@ -71,9 +71,9 @@ describe("the staff menu", () => {
       for (const item of bar.slice(1, -1)) expect(item.under).toContain(item.href);
     });
   }
-  it("has 34 pages, each once", () => {
-    expect(new Set(Object.values(ALL).flat()).size).toBe(34);
-    expect(Object.values(ALL).flat()).toHaveLength(34);
+  it("has 35 pages, each once", () => {
+    expect(new Set(Object.values(ALL).flat()).size).toBe(35);
+    expect(Object.values(ALL).flat()).toHaveLength(35);
   });
   it("shows nothing to a role with no capability", () => {
     expect(adminGroups("en", [], en)).toEqual([]);

@@ -117,5 +117,6 @@ class ShopToLookAtOut(ShopNameOut):
 class ToLookAtOut(BaseModel):
     by_shops: int
     of_buyers: int
+    days: int
     buyers: list[BuyerToLookAtOut]
     shops: list[ShopToLookAtOut]

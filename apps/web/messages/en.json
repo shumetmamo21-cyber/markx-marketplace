@@ -108,7 +108,10 @@
     "deliveryMarkxSome": "In some areas of Addis Ababa [[brand]] has a price of its own. It holds there where a shop has set none.",
     "deliveryGuest": "You can do that without an account too.",
     "codeLost": "You have lost your phone, or cannot show the code? Tell the shop or [[brand]] from any phone. [[brand]]’s staff call, ask what only you know, and then you get the goods without the code. With an email address and a password you can open your orders on any phone.",
-    "deliveryLate": "When the shop has not sent it in the time that was promised, the page of the order says so. Then you can call the shop or cancel, also when it is packed already. The page also says until which day an order is kept."
+    "deliveryLate": "When the shop has not sent it in the time that was promised, the page of the order says so. Then you can call the shop or cancel, also when it is packed already. The page also says until which day an order is kept.",
+    "hideTitle": "You do not want to see a shop, or what somebody writes",
+    "hideText": "At the bottom of a shop’s page press “Hide this shop”: its goods, its offers and its page are gone for you, also in the search. Below a review or a question press “Show me nothing more from this person”. Nobody is told. Under “What you have hidden” you bring them back; you find it in your account under “Help and support”. Without an account your browser keeps the list.",
+    "hideRefused": "A shop may take no more orders from a buyer, for example when somebody orders and never takes the goods. You read it on the page of its products. Other shops are not concerned."
   },
   "search": {
     "label": "Search products",
@@ -3717,7 +3720,8 @@
     "answerRest": "Before a day of rest for everybody [[brand]] tells you, a week ahead. On that day your shop counts as closed, and one press says that you are open.",
     "packLate": "Send it in the time that the buyer was promised. When that time is over [[brand]] tells you once, and the buyer, who can then cancel it.",
     "price5": "Do you have a channel in Telegram? Under “Offers”, “Price list for your channel” makes a list of what buyers can order from you now, to copy or to share; /offers in Telegram makes the same list, to forward.",
-    "product6": "Do you sell in a Telegram channel already? Pass your posts on to [[brand]]'s bot, also a hundred at once: they become drafts, and you put them up with one press. From TikTok or Facebook, paste the text of a post into “List an item”."
+    "product6": "Do you sell in a Telegram channel already? Pass your posts on to [[brand]]'s bot, also a hundred at once: they become drafts, and you put them up with one press. From TikTok or Facebook, paste the text of a post into “List an item”.",
+    "answerRefuse": "Somebody orders and never takes the goods? At the bottom of the order you say that your shop takes no more orders from them. Under “Orders you do not take” you take it back, and say whether you want only orders with a confirmed phone number."
   },
   "staffMenu": {
     "today": "Today",
@@ -4973,6 +4977,9 @@
     "forShops": {
       "noTelegram": "On the website",
       "opensSite": "The link opens the form on the website."
+    },
+    "refusing": {
+      "numberLead": "Buyers confirm their number with one press. It is their own then, and somebody answers it. Buyers read it on the page of your products."
     }
   },
   "phone": {
@@ -5336,7 +5343,6 @@
   },
   "hidden": {
     "title": "What you have hidden",
-    "menuNote": "Shops and people you do not want to see",
     "lead": "Only you know this. Nobody is told that you have hidden them.",
     "inThisBrowser": "It is kept in this browser. Once you sign in, your account keeps it.",
     "none": "You have hidden nothing.",
@@ -5384,7 +5390,7 @@
     "staffTitle": "Shut out by shops",
     "staffLead": "Nothing follows from this by itself: nobody is shut out of [[brand]] because of it. Look at the orders, and talk to both sides.",
     "staffBuyers": "Buyers from whom at least {count} shops take no orders",
-    "staffShops": "Shops that took no more orders from at least {count} buyers in 30 days",
+    "staffShops": "Shops that took no more orders from at least {count} buyers in {days} days",
     "staffNone": "None.",
     "staffUnknown": "A number that is not known any more",
     "staffCount": "{count} buyers",

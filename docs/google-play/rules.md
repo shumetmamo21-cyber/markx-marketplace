@@ -1,6 +1,6 @@
 # The rules of Google Play, and where MarkX stands (D-204)
 
-Looked up on 31 December 2026 and 1 January 2027. **How sure this is:** the pages of Google and Telegram could not be opened from where this was written. Everything here comes from searches that quote Google's own help pages ("Play Console Help", `support.google.com/googleplay/android-developer`; the number behind a rule is the page's) and Telegram's. Where the search gave no clear answer, it says **UNKNOWN**. Read each page once on the day.
+Looked up on 31 December 2026 and 1 January 2027, the rule about words and pictures of users on 2 January 2027. **How sure this is:** that one page of Google was read itself; the other pages of Google and Telegram could not be opened from where this was written. Everything else here comes from searches that quote Google's own help pages ("Play Console Help", `support.google.com/googleplay/android-developer`; the number behind a rule is the page's) and Telegram's. Where the search gave no clear answer, it says **UNKNOWN**. Read each page once on the day.
 
 **Meets it:** yes, no, or the founder's step. Nothing of this was sent to Google.
 
@@ -14,7 +14,7 @@ Looked up on 31 December 2026 and 1 January 2027. **How sure this is:** the page
 | **An app that is only somebody's website** is refused as spam ("webview spam") | The site is MarkX's own and says so to the phone; it opens in a window of its own, opens MarkX's links, and brings news in its own name. Whether that is enough for the people who look at it: **UNKNOWN** | If they refuse it, they say why; a session repairs that | Founder passes the answer on |
 | **Deleting the account**, in the app and on a page that works without it (13327111) | Yes: "Delete your account", from the account page, and at `/en/delete-account` without the app and without signing in. Guests too, for an order | Nothing | |
 | **Privacy policy**, in the app and in the form | The page is there (`/en/rules/privacy`) | It must be published: today it is a draft with questions to the lawyer | Lawyer, then founder |
-| **Words and pictures of users** (9876937): rules that one accepts before writing; what is forbidden is said; whoever sees something can report it and the person; MarkX acts on it in good time | Mostly. The terms stand beside the button with which an account is made; a product, an offer, a shop, a review and a question can each be reported in the app, and staff see it at once; what is forbidden is a page of its own | The terms must be published, as above. **Blocking a person:** Google asks for it where two people write to each other. In MarkX a shop and a buyer write only about one question or one order, and nobody can write to a stranger. Whether Google wants a button for it all the same: **UNKNOWN** | Founder passes the answer on |
+| **Words and pictures of users** ([9876937](https://support.google.com/googleplay/android-developer/answer/9876937), read on 2 January 2027): rules that one accepts before writing; what is forbidden is said; the app lets people report words and the person, **and block a person**; MarkX acts on it | Yes, since D-216. The terms stand beside the button with which an account is made. A product, an offer, a shop, a review and a question can each be reported in the app, and so can whoever wrote a review or a question; a shop reports a buyer. A person hides a shop, and everything that somebody writes, with one press at a review or a question; it is gone for them everywhere, and a list brings it back. A shop takes no more orders and questions from a buyer. Staff see every report at once. What is forbidden is a page of its own | The terms must be published, as above | |
 | **Version of Android:** new apps must be made for Android 16 (API 36) since 31 August 2026 (11926878) | Yes, and the build looks for it | A newer one each year: a session changes one number and builds again | Session, once a year |
 | **Permissions:** nothing that is not needed | Yes: the app asks for news alone. Place, camera and photos belong to the browser, which asks when somebody presses the button for it | Nothing | |
 
@@ -46,5 +46,5 @@ Looked up on 31 December 2026 and 1 January 2027. **How sure this is:** the page
 ## What is open, in one place
 
 1. The privacy notice and the terms must be published before the page in the store names them. They wait for the lawyer.
-2. Whether Google takes an app that shows a website, and whether it wants a button to block somebody: known only once people at Google have looked at it.
+2. Whether Google takes an app that shows a website: known only once people at Google have looked at it.
 3. Everything with "Founder" above.

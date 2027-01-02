@@ -65,7 +65,6 @@ export function HidePerson({ of, list, t }: { of: { review_id: string } | { ques
   return (
     <div ref={place} tabIndex={-1} className="text-sm" data-hide-person="" role={done ? "status" : undefined}>
       {done ? (
-        // eslint-disable-next-line @next/next/no-html-link-for-pages -- read anew: this page still holds what was hidden
         <p className="flex flex-wrap items-center gap-x-3 font-semibold text-highland">{t.hidden.personDone} <a href={list} className="inline-flex min-h-12 items-center underline">{t.hidden.toList}</a></p>
       ) : <button type="button" disabled={busy} onClick={() => void hide()} className={PRESS}>{t.hidden.person}</button>}
       {failed ? <ProblemNotice code={failed} text={apiErrorText(t, failed)} retry={() => void hide()} busy={busy} /> : null}

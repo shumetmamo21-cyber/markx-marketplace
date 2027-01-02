@@ -26,7 +26,7 @@ import { settingsWords, shownAs } from "@/lib/email-sign-in";
 import { formatDateTime } from "@/lib/format";
 import { myPlace } from "@/lib/here";
 import { fill, isLocale } from "@/lib/i18n";
-import { BACK, BELL, BOX, GLOBE, HELP, LOCK, NEXT, PENCIL, PEOPLE, PERSON, PIN, RECEIPT, SHOP, STAR } from "@/lib/icons";
+import { BACK, BELL, BOX, GLOBE, HELP, LOCK, NEXT, PENCIL, PEOPLE, PERSON, PIN, RECEIPT, SHIELD, SHOP, STAR } from "@/lib/icons";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { askedMore } from "@/lib/more";
@@ -378,7 +378,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
         <>
           <section aria-labelledby="account-help" className="space-y-3">
             <PartTitle menu={menu} id="account-help">{a.helpTitle}</PartTitle>
-            <Rows places={[{ href: `/${lang}/help`, icon: HELP, title: a.helpAnswers }, { href: `/${lang}/help#help-contact`, icon: PEOPLE, title: a.helpContact }, { href: `/${lang}/hidden`, icon: SHIELD, title: t.hidden.title, note: t.hidden.menuNote }]} />
+            <Rows places={[{ href: `/${lang}/help`, icon: HELP, title: a.helpAnswers }, { href: `/${lang}/help#help-contact`, icon: PEOPLE, title: a.helpContact }, { href: `/${lang}/hidden`, icon: SHIELD, title: t.hidden.title }]} />
           </section>
           <section aria-labelledby="privacy" className={box}>
             <h2 id="privacy" className={HEADING}>{a.privacyTitle}</h2>

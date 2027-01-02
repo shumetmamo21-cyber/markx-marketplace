@@ -27209,6 +27209,10 @@
             "title": "By Shops",
             "type": "integer"
           },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
           "of_buyers": {
             "title": "Of Buyers",
             "type": "integer"
@@ -27224,6 +27228,7 @@
         "required": [
           "by_shops",
           "of_buyers",
+          "days",
           "buyers",
           "shops"
         ],

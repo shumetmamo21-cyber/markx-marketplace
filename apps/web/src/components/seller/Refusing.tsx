@@ -10,14 +10,14 @@ import type { components } from "@/lib/api/schema";
 import { apiErrorText, type ErrorTexts, type Messages } from "@/lib/i18n";
 import { AREA, BUTTON, BUTTON_DANGER, BUTTON_QUIET, FIELD } from "@/lib/ui";
 
-import { BirrField } from "../BirrField";
+import { BirrField, type BirrWords } from "../BirrField";
 import { DoneLine } from "../DoneLine";
 import { ProblemNotice } from "../Resilience";
 
 type Reason = components["schemas"]["ReportReason"];
 // Of a person, and not of goods.
 const REASONS: Reason[] = ["fraud", "offensive", "spam", "other"];
-export type RefusingWords = ErrorTexts & Pick<Messages, "refusing"> & { report: Messages["report"]; reasons: Messages["labels"]["reportReason"] };
+export type RefusingWords = ErrorTexts & { apiErrors: BirrWords } & Pick<Messages, "refusing"> & { report: Messages["report"]; reasons: Messages["labels"]["reportReason"] };
 /** By what the shop knows them. */
 export type Whom = { seller_order_id: string } | { question_id: string };
 

@@ -29,6 +29,8 @@ from markx.trust.models import Review, ReviewStatus
 
 # PROVISIONAL (P-216-1): so many shops, and so many people, one person hides.
 MOST = 200
+# So far back a shop that shuts out many is looked at.
+LATELY = timedelta(days=30)
 
 
 def _now() -> datetime:
@@ -445,7 +447,7 @@ def for_staff(db: Session, now: datetime) -> dict[str, Any]:
     by itself: staff look at it, and talk to them."""
     by_shops = settings_store.get_int(db, "risk.refused_by_shops_to_look_at")
     of_buyers = settings_store.get_int(db, "risk.buyers_refused_to_look_at")
-    since = now - timedelta(days=30)
+    since = now - LATELY
     who = func.coalesce(
         func.cast(BuyerRefusal.user_id, type_=Order.code.type),
         func.encode(BuyerRefusal.phone_hash, "hex"),
@@ -495,6 +497,7 @@ def for_staff(db: Session, now: datetime) -> dict[str, Any]:
     return {
         "by_shops": by_shops,
         "of_buyers": of_buyers,
+        "days": LATELY.days,
         "buyers": list(buyers.values()),
         "shops": [
             {"store_slug": slug, "store_name": name, "seller_id": seller_id, "buyers": count}

@@ -18915,6 +18915,8 @@ export interface components {
             buyers: components["schemas"]["BuyerToLookAtOut"][];
             /** By Shops */
             by_shops: number;
+            /** Days */
+            days: number;
             /** Of Buyers */
             of_buyers: number;
             /** Shops */

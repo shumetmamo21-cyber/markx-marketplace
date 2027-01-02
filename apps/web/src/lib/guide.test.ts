@@ -107,7 +107,7 @@ describe("Help", () => {
   it("answers what people ask, each number from its own rule", () => {
     for (const [lang, t] of LANGS) {
       const ids = helpAnswers(t, lang, RULES).map((answer) => answer.id);
-      expect(ids).toEqual(["order", "guest", "lost-order", "delivery", "pay", "code", "no-answer", "hours", "ask", "cancel", "problem", "received", "digital", "sign-in", "telegram", "lost-telegram", "data", "sell"]);
+      expect(ids).toEqual(["order", "guest", "lost-order", "delivery", "pay", "code", "no-answer", "hours", "ask", "cancel", "problem", "received", "digital", "sign-in", "telegram", "lost-telegram", "hide", "data", "sell"]);
     }
     const text = help();
     for (const sentence of [
@@ -194,6 +194,7 @@ describe("both", () => {
     "guide.price4": ["seller.pause", "seller.resume"], "guide.price5": ["seller.navOffers", "seller.priceListTitle"], "guide.answer2": ["seller.confirm"], "guide.answerHours": ["hours.menu"], "guide.answerAway": ["hours.awayGo", "hours.back"], "guide.answer3": ["seller.decline"], "guide.pack1": ["seller.markReady", "seller.dispatch", "riderLink.send"],
     "guide.pack3": ["seller.deliveryFailed", "seller.returned"], "guide.code2": ["seller.handover"], "guide.pay2": ["seller.recordPayment"], "guide.pay3": ["orders.received"],
     "guide.confirm3": ["seller.checkIn"], "guide.digital2": ["digitalPay.navLabel"], "guide.digital3": ["digitalPay.havePaid"], "guide.digital4": ["digital.release", "digitalPay.sayNotReceived"],
+    "guide.answerRefuse": ["refusing.nav"], "help.hideText": ["hidden.shop", "hidden.person", "hidden.title", "account.helpTitle"],
     "guide.digital5": ["digitalPay.sayNotReceived"], "guide.fee4": ["seller.navBills"], "guide.fee5": ["billPay.havePaid"],
     "help.problemText": ["menu.orders", "orders.problem", "orders.received"], "help.guestText": ["guest.orderAsGuest"], "help.cancelText": ["orders.cancel"],
     "help.receivedTitle": ["received.title"], "help.receivedText": ["received.yes", "received.no"], "help.digitalText": ["digitalPay.havePaid", "digitalPay.help"],
