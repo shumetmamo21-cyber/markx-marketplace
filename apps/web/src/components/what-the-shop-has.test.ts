@@ -32,7 +32,10 @@ describe("what a shop has", () => {
   it("is heard when it comes while somebody changes the number", () => {
     const room = { words: ["You can order at most 5 of it."], confirm: null, confirmed: null } as unknown as Room;
     const html = renderToStaticMarkup(createElement(RoomNotice, { room, onConfirmed: () => undefined }));
-    expect(html).toMatch(/role="status"[^>]*><p[^>]*>You can order at most 5/);
+    // The place for it is there before it comes: a browser says only what changes in it.
+    expect(html).toMatch(/^<p role="status" class="sr-only"><\/p><div [^>]*data-room/);
+    expect(html).toContain("You can order at most 5");
+    expect(renderToStaticMarkup(createElement(RoomNotice, { room: null, onConfirmed: () => undefined }))).toBe('<p role="status" class="sr-only"></p>');
     const t = { quantity: "How many", fewer: "Less", more: "More" };
     expect(renderToStaticMarkup(createElement(QuantityField, { value: 3, onPick: () => undefined, unit: "kilos", t }))).toMatch(/role="status" class="sr-only"/);
   });

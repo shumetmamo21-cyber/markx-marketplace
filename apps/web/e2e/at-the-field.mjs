@@ -338,9 +338,18 @@ await look(shop, 'shop', `/seller/${id}/delivery`, { before: async (lang) => {
     await shop.getByRole('main').locator('select').selectOption({ index: region });
   }
 } });
-for (const status of ['placed', 'confirmed', 'ready', 'shipped']) {
+// What other journeys left open, by what the shop can press there: each form comes with its button. One that is
+// accepted has only "packed", with nothing to fill in.
+const opens = (status, lang) => { const s = WORDS[lang].seller; return { placed: [s.decline], confirmed: [], ready: [s.dispatch, s.sendFar, s.handover], out_for_delivery: [s.handover] }[status]; };
+for (const status of ['placed', 'confirmed', 'ready', 'out_for_delivery']) {
   const part = (parts.items ?? parts).find((one) => one.status === status);
-  if (part) await look(shop, 'shop', `/seller/${id}/orders/${part.id ?? part.seller_order_id}`);
+  if (!part) continue;
+  await look(shop, 'shop', `/seller/${id}/orders/${part.id ?? part.seller_order_id}`, status === 'confirmed' ? { none: `${status}: nothing is typed there` } : { before: async (lang) => {
+    const names = opens(status, lang);
+    const button = shop.getByRole('main').getByRole('button').filter({ hasText: new RegExp(`^(?:${names.join('|')})$`) }).first();
+    await button.waitFor();
+    await button.tap();
+  } });
 }
 const applicant = await open('somebody who applies');
 await applicant.goto(`${BASE}/en/sign-in`);

@@ -15,6 +15,8 @@ export type Room = components["schemas"]["RoomOut"];
 export function RoomNotice({ room, onConfirmed, id }: { room: Room | null; onConfirmed: () => void; /** Both checkouts lead here with `#` and this. */ id?: string }) {
   // The number was confirmed right here: then it is said which one, also when nothing else is to say.
   const [here, setHere] = useState(false);
+  // What comes while somebody changes the number is heard in a place that was there before.
+  const [first] = useState(room);
   const asks = Boolean(room?.words.length && room.confirm);
   const said = useRef<HTMLParagraphElement>(null);
   const done = here && !asks;
@@ -27,15 +29,19 @@ export function RoomNotice({ room, onConfirmed, id }: { room: Room | null; onCon
     // The button went with the question: whoever goes by keyboard or by ear stands on what came of it.
     if (done) said.current?.focus({ preventScroll: true });
   }, [done]);
-  if (!room || (!room.words.length && !(here && room.confirmed))) return null;
+  const shown = room && (room.words.length || (here && room.confirmed)) ? room : null;
   return (
-    <div ref={place} data-room="" id={id} className="scroll-mt-16">
-      <Note tone={room.words.length ? "ask" : "good"} className="space-y-2 text-sm">
-        {/* It comes while somebody changes the number: whoever goes by ear hears it, once it stands still. */}
-        <div role="status" className="space-y-2 empty:hidden">{room.words.map((words, at) => <p key={words} className={at ? "" : "font-semibold"}>{words}</p>)}</div>
-        {asks ? <ConfirmNumber confirm={{ ...room.confirm!, confirmed: "" }} onConfirmed={() => { setHere(true); onConfirmed(); }} />
-          : room.confirmed ? <p ref={said} tabIndex={-1} role="status" className="font-semibold text-highland">{room.confirmed}</p> : null}
-      </Note>
-    </div>
+    <>
+      <p role="status" className="sr-only">{shown && room !== first ? shown.words.join(" ") : ""}</p>
+      {shown ? (
+        <div ref={place} data-room="" id={id} className="scroll-mt-16">
+          <Note tone={shown.words.length ? "ask" : "good"} className="space-y-2 text-sm">
+            {shown.words.map((words, at) => <p key={words} className={at ? "" : "font-semibold"}>{words}</p>)}
+            {asks ? <ConfirmNumber confirm={{ ...shown.confirm!, confirmed: "" }} onConfirmed={() => { setHere(true); onConfirmed(); }} />
+              : shown.confirmed ? <p ref={said} tabIndex={-1} role="status" className="font-semibold text-highland">{shown.confirmed}</p> : null}
+          </Note>
+        </div>
+      ) : null}
+    </>
   );
 }

@@ -35,35 +35,33 @@ _BEFORE = re.compile(
 )
 _BEHIND = re.compile(rf"(?P<price>{_NUMBER})\s?(?:{_BIRR})?[\s\-–(]{{0,3}}{_OF_ONE}", re.IGNORECASE)
 # "1 kg" beside a price may also be what a thing weighs, a metre how long it is, and a litre how much goes into
-# it. "Per kilo" and "በኪሎ" say it themselves; "1 kilo" alone counts where the post names goods that are sold so,
-# or says nothing else at all.
+# it. "Per kilo" and "በኪሎ" say it themselves. "1 kilo" alone counts only where the post names nothing else, or
+# where its first words end with goods that are sold so: "የተቆላ ቡና" and "olive oil" are what they end with, and
+# so are "የቻርጅ ገመድ", "ሻይ ማንቆርቆሪያ" and "curtain rod", which are not. Everything else is asked about.
 _ALONE = re.compile(r"(?:1|አንድ|አንዱ)", re.IGNORECASE)
 _IS_SOLD_SO = {
     Unit.KILO: (
         r"ቡና|ስኳር|ጤፍ|ዱቄት|ቅቤ|ማር|[ስሥ]ጋ|ሽንኩርት|ቲማቲም|ድንች|ካሮት|ጎመን|ሙዝ|ማንጎ|ብርቱካን|አቮካዶ|ፓፓያ|ፖም|ሎሚ|በርበሬ|ሽሮ|ቅመም|ሩዝ|ምስር|"
-        r"ባቄላ|ሽምብራ|አተር|ዝንጅብል|አይብ|[ዓአ][ሣሳ]|ዶሮ|ኦቾሎኒ|ለውዝ|ሰሊጥ|ስንዴ|ገብስ|በቆሎ|ሻይ|ጨው|ተምር|ከሰል|ምስማር|መኖ|ብረት|"
+        r"ባቄላ|ሽምብራ|አተር|ዝንጅብል|አይብ|[ዓአ][ሣሳ]|ዶሮ|ኦቾሎኒ|ለውዝ|ሰሊጥ|ስንዴ|ገብስ|በቆሎ|ሻይ|ጨው|ተምር|ከሰል|ምስማር|መኖ|"
         r"coffee|buna|sugar|teff|flour|butter|honey|meat|beef|onions?|tomato(?:es)?|potato(?:es)?|carrots?|cabbage|"
         r"bananas?|mango(?:es)?|oranges?|avocados?|papaya|apples?|lemons?|pepper|berbere|shiro|spices?|rice|lentils?|"
         r"beans?|chickpeas?|peas|ginger|garlic|cheese|fish|chicken|peanuts?|nuts|almonds?|sesame|wheat|barley|maize|"
         r"corn|tea|salt|dates|charcoal|nails|feed"
     ),
-    Unit.METRE: r"ጨርቅ|መጋረጃ|ገመድ|ምንጣፍ|ዳንቴል|fabric|cloth|curtain|rope|carpet|lace",
+    Unit.METRE: r"ጨርቅ|ዳንቴል|fabric|cloth|lace",
     Unit.LITRE: (
         r"ዘይት|ወተት|ማር|ቀለም|ነዳጅ|ቤንዚን|ጠጅ|ጠላ|ሳሙና|እርጎ|oil|milk|yog(?:h)?urt|honey|paint|petrol|benzin|detergent|juice"
     ),
 }
-_SOLD_SO = {
-    unit: re.compile(rf"(?:(?<![a-z])(?:{words})(?![a-z]))", re.IGNORECASE)
-    for unit, words in _IS_SOLD_SO.items()
-}
+_SOLD_SO = {unit: re.compile(words, re.IGNORECASE) for unit, words in _IS_SOLD_SO.items()}
 # What works, carries or holds something: then the number says how much, whatever goes into it.
 _A_THING = re.compile(
     r"(?<![a-z])(?:grinders?|mills?|machines?|makers?|mixers?|blenders?|frothers?|kettles?|flasks?|thermos|bottles?|"
-    r"jugs?|cups?|mugs?|jars?|scales?|dumb\W?bells?|kettle\W?bells?|capacity|max(?:imum)?|up\s+to|weigh(?:t|s)?|holds?|"
+    r"jugs?|cups?|mugs?|jars?|scales?|dumb\W?bells?|kettle\W?bells?|capacity|max(?:imum)?|up\s+to(?!\s*\d{1,2}:)|weigh(?:t|s)?|holds?|"
     r"containers?|boxes|box|pans?|pots?|ovens?|moulds?|molds?|cookers?|roasters?|dispensers?|tanks?|buckets?|cables?|"
     r"chargers?|hdmi|usb)(?![a-z])|"
     r"መፍጫ|መውቀጫ|ማሽን|ማፍያ|ማፍሊያ|ሚዛን|መጋገሪያ|መቁያ|ድስት|ጠርሙስ|ቴርሞስ|ጆግ|ኩባያ|ክብደት|የሚይዝ|የሚችል|አቅም|ዳምቤል|መያዣ|ማስቀመጫ|ማጠራቀሚያ|"
-    r"ምጣድ|መደባለቂያ|መምቻ|እስከ|ኬብል|ቻርጀር|ማብሰያ|ማሞቂያ|ባልዲ|ታንከር",
+    r"ምጣድ|መደባለቂያ|መምቻ|እስከ(?!\s*\d{1,2}:)|ኬብል|ቻርጀር|ማብሰያ|ማሞቂያ|ባልዲ|ታንከር",
     re.IGNORECASE,
 )
 _A_WORD = re.compile(r"[^\W\d_]{2,}")
@@ -91,8 +89,9 @@ def _at_the_price(text: str, *, sure: bool = False) -> tuple[Unit | None, str]:
         if _A_THING.search(text):
             return None, text
         goods = _SOLD_SO.get(unit)
-        says_more = _A_WORD.search(_MONEY.sub(" ", bare))
-        if goods is not None and says_more and goods.search(text) is None:
+        lines = (_A_WORD.findall(_MONEY.sub(" ", line)) for line in bare.split("\n"))
+        name = next((words for words in lines if words), None)
+        if goods is not None and name is not None and goods.fullmatch(name[-1]) is None:
             return None, text
     return unit, bare
 

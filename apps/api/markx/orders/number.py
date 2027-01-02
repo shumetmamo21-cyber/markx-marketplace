@@ -119,6 +119,7 @@ def start(
             NumberProof.phone.is_(None) if phone is None else NumberProof.phone == phone,
             NumberProof.state.in_((NumberState.ASKED.value, NumberState.OPENED.value)),
             NumberProof.created_at > now - SAME_LINK,
+            NumberProof.expires_at > now,
         )
         .order_by(NumberProof.created_at.desc())
         .limit(1)
@@ -341,6 +342,10 @@ def open_from_telegram(db: Session, token: str, telegram_id: int) -> dict[str, A
         or proof.state not in (NumberState.ASKED, NumberState.OPENED)
         or proof.telegram_id not in (None, telegram_id)
     ):
+        if proof is not None and proof.state == NumberState.OPENED:
+            # Two accounts on one phone: the page sees that this link has ended, and makes another one.
+            proof.expires_at = now
+            db.flush()
         return _reply(telegram_id, "invalid", telegram_sign_in._REMOVE_KEYBOARD)
     proof.state, proof.telegram_id, proof.opened_at = NumberState.OPENED.value, telegram_id, now
     db.flush()

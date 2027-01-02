@@ -272,7 +272,7 @@ def test_whoever_sent_the_link_to_somebody_else_does_not_find_out_their_number(
     assert _stands(curious) == ("none", None)
     add_to_cart(curious, bazaar.a128["id"], 6)
     refused = _quote(curious, bazaar, phone="0911777301")
-    assert refused.status_code == 200 or error_code(refused) != "internal_error"
+    assert refused.status_code == 409
     assert _room(curious)["confirmed"] is None
 
 
@@ -333,3 +333,17 @@ def test_nothing_is_said_of_an_offer_that_its_page_does_not_show(bazaar: Bazaar)
     bazaar.b.post(f"/seller/{bazaar.b_id}/offers/{bazaar.b128['id']}/pause")
     answer = ApiClient().get("/checkout/room", params={"offer_id": bazaar.b128["id"]})
     assert (answer.status_code, error_code(answer)) == (404, "offer_not_found")
+
+
+def test_a_link_opened_with_the_wrong_telegram_makes_room_for_another(bazaar: Bazaar) -> None:
+    """Two accounts on one phone: the second one gets a link that works, and not the same one again."""
+    browser = ApiClient(ip=HERE)
+    link = _ask(browser, None, "/checkout/number").json()["link"]
+    telegram.open_link(link.split("start=")[1], TG)
+    telegram.open_link(link.split("start=")[1], TG + 1)
+    assert _stands(browser) == ("none", None)
+    another = _ask(browser, None, "/checkout/number").json()["link"]
+    assert another != link
+    telegram.open_link(another.split("start=")[1], TG + 1)
+    telegram.share_phone(TG + 1, "251911777307")
+    assert _stands(browser) == ("confirmed", "7307")
