@@ -68,6 +68,8 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
   const place = placeOf(order.buyer);
   const agent = place ? ((await headers()).get("user-agent") ?? "") : "";
   const trades = (await shopRefuses(sellerId, "handle_orders", true)) !== "seller_not_active";
+  // Owner and managers say no to a buyer (D-216).
+  const runs = (await shopRefuses(sellerId, "edit_store")) === null;
   // Undefined when they could not be read: the page then says so.
   const photos = order.problem
     ? (await api.GET("/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/photos", { params: { path: { seller_id: sellerId, seller_order_id: orderId } } })).data
@@ -272,6 +274,8 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
               <img src={gate.url} alt={s.gatePhotoAlt} loading="lazy" className="h-72 w-full rounded-card border border-line bg-white object-contain" />
             </div>
           ) : null}
+          {/* A page of its own: this one has no room for it (D-216). */}
+          {runs ? <p><PageLink href={`/${lang}/seller/${sellerId}/refused?order=${order.id}`} className={LINK}>{all.refusing.toThisOrder}</PageLink></p> : null}
         </section>
 
         {answers ? null : problem}

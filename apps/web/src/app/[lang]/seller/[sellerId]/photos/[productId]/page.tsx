@@ -15,6 +15,7 @@ import { fill, isLocale } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { STORE_ERRORS, withErrors } from "@/lib/page-errors";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { CARD, HEADING, LINK } from "@/lib/ui";
@@ -40,7 +41,9 @@ export default async function SellerPhotosPage({ params }: PageProps<"/[lang]/se
   const name = own.find((offer) => offer.product_id === productId)?.product_name ?? "";
   // A shop that is not active may take a photo down, and adds none.
   const adds = !(await shopRefuses(sellerId, "manage_offers", true));
-  const text = { seller: t.seller, apiErrors: t.apiErrors };
+  // The words of its two forms, and the refusals that they can meet: no others, or this page is too heavy (D-084).
+  const { photoWithdraw, photoWithdrawAsk, photoWithdrawYes, photoWithdrawNo, photoWithdrawn } = s;
+  const text = { seller: { photoWithdraw, photoWithdrawAsk, photoWithdrawYes, photoWithdrawNo, photoWithdrawn }, apiErrors: withErrors(t, STORE_ERRORS).apiErrors };
   return (
     <div className="space-y-4">
       <p><PageLink href={`/${lang}/seller/${sellerId}/offers`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{s.photoBack}</PageLink></p>

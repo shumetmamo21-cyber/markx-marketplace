@@ -64,6 +64,7 @@ from markx.questions.router import public_router as questions_public_router
 from markx.questions.router import seller_router as questions_seller_router
 from markx.reports.router import admin_router as reports_admin_router
 from markx.reports.router import router as reports_router
+from markx.reports.router import seller_router as reports_seller_router
 from markx.reviews.router import admin_router as reviews_admin_router
 from markx.reviews.router import buyer_router as reviews_buyer_router
 from markx.reviews.router import public_router as reviews_public_router
@@ -74,6 +75,9 @@ from markx.rider.router import seller_router as rider_seller_router
 from markx.rules.router import admin_router as rules_admin_router
 from markx.rules.router import router as rules_router
 from markx.rules.router import seller_router as rules_seller_router
+from markx.saying_no.router import admin_router as saying_no_admin_router
+from markx.saying_no.router import router as saying_no_router
+from markx.saying_no.router import seller_router as saying_no_seller_router
 from markx.search.router import admin_router as search_admin_router
 from markx.search.router import requests_router as product_requests_router
 from markx.search.router import router as search_router
@@ -192,12 +196,16 @@ def create_app() -> FastAPI:
     api.include_router(reviews_seller_router)
     api.include_router(reviews_admin_router)
     api.include_router(questions_public_router)
+    api.include_router(saying_no_router)
     api.include_router(questions_buyer_router)
     api.include_router(posts_router)
     api.include_router(posts_photo_router)
     api.include_router(questions_seller_router)
+    api.include_router(saying_no_seller_router)
+    api.include_router(reports_seller_router)
     api.include_router(posts_admin_router)
     api.include_router(questions_admin_router)
+    api.include_router(saying_no_admin_router)
     api.include_router(reports_router)
     api.include_router(reports_admin_router)
     api.include_router(exports_router)

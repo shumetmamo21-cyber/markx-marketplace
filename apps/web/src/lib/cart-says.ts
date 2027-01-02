@@ -8,6 +8,7 @@ type T = { cart: Messages["cart"]; digital: Pick<Messages["digital"], "cartMixed
 /** What only the cart has room to say (D-211, D-212, D-215): both checkouts lead back to it. */
 function own(t: T, { problem, unit, available, most_per_order: most }: Seen): string {
   if (problem === "digital_not_here") return t.cart.problem_not_here;
+  if (problem === "shop_takes_none_from_you") return t.cart.problem_refused;
   // Not one is left, and its page has the other sizes.
   if (problem === "out_of_stock") return t.cart.problem_none_left;
   // How many there are, where there are fewer than the buyer wants; and how many the shop gives.

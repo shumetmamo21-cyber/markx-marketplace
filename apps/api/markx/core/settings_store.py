@@ -447,6 +447,24 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         50,
     ),
     SettingSpec(
+        "risk.refused_by_shops_to_look_at",
+        3,
+        "int",
+        'A buyer from whom so many shops take no orders stands on the staff\'s page "Shut out" (the '
+        "founder's words of 2 January 2027, D-216). By that alone nobody is shut out of [[brand]].",
+        2,
+        50,
+    ),
+    SettingSpec(
+        "risk.buyers_refused_to_look_at",
+        5,
+        "int",
+        "PROVISIONAL (P-216-5): a shop that took no more orders from so many buyers within 30 days "
+        "stands on the same page.",
+        2,
+        500,
+    ),
+    SettingSpec(
         "guest_checkout.enabled",
         True,
         "bool",

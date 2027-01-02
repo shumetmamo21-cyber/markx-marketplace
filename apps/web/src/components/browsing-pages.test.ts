@@ -13,7 +13,7 @@ vi.mock("next/navigation", async (original) => ({ ...(await original<object>()),
 // Where the goods should go, as the browser remembers it (D-180).
 let mine: { zone: string; area: string; en: string; am: string } | null = null;
 vi.mock("@/lib/here", () => ({ myPlace: async () => mine }));
-vi.mock("@/lib/session", () => ({ getSignedIn: async () => null }));
+vi.mock("@/lib/session", () => ({ getSignedIn: async () => null, hidesSomething: async () => false }));
 vi.mock("./AddToCart", () => ({ AddToCart: ({ offerId, price }: { offerId: string; price?: string }) => createElement("i", null, `BUY ${offerId}${price ? ` BAR ${price}` : ""}`) }));
 /** The API's answers by address: a function refuses with a 404 and its code,
  * and what is not here failed. */

@@ -102,6 +102,7 @@ from markx.orders.models import (
     SellerOrder,
     SellerOrderStatus,
 )
+from markx.orders.number import number_ref
 from markx.posts.models import (
     BroughtChannel,
     BroughtFor,
@@ -111,6 +112,7 @@ from markx.posts.models import (
     BroughtTerms,
 )
 from markx.questions.models import ProductQuestion
+from markx.saying_no.models import BuyerRefusal, HiddenShop, HiddenWriter
 from markx.search.models import SearchQuery
 from markx.sellers import service as sellers
 from markx.sellers.models import (
@@ -536,6 +538,8 @@ def _forget_orders(db: DbSession, which: Select[uuid.UUID], now: datetime) -> No
     )
     _run(
         db,
+        # That a shop took no more orders from whoever placed one of them (D-216).
+        delete(BuyerRefusal).where(BuyerRefusal.seller_order_id.in_(parts)),
         # A number that was confirmed in Telegram for one of them (D-208).
         delete(NumberProof).where(
             NumberProof.phone.in_(
@@ -713,11 +717,25 @@ def _forget_person(db: DbSession, user: User, now: datetime) -> None:
     _forget_shops(db, closed)
     # Only after an older backup: one that was stopped because it has open orders there.
     _forget_shops(db, [one for one in alone if one not in closed], reached=False)
+    from markx.saying_no import service as saying_no  # it reads orders, which read accounts
+
+    saying_no.forget_a_writer(db, own)
     _run(
         db,
         update(ProductQuestion)
         .where(ProductQuestion.asker_user_id == own)
         .values(asker_user_id=None),
+        # What they had hidden, who had hidden them, and the shops that took no orders from them (D-216).
+        delete(HiddenShop).where(HiddenShop.user_id == own),
+        delete(HiddenWriter).where(
+            or_(HiddenWriter.user_id == own, HiddenWriter.writer_user_id == own)
+        ),
+        delete(BuyerRefusal).where(
+            or_(
+                BuyerRefusal.user_id == own,
+                *([BuyerRefusal.phone_hash == number_ref(user.phone)] if user.phone else []),
+            )
+        ),
         update(Report).where(Report.reporter_user_id == own).values(reporter_user_id=None),
         update(ProductRequest)
         .where(ProductRequest.user_id == own)

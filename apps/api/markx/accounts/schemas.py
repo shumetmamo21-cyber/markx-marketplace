@@ -457,6 +457,9 @@ class MeOut(ApiModel):
         default=False,
         description="The smaller limits of a new buyer hold for this account now (D-108, D-212).",
     )
+    hides: bool = Field(
+        default=False, description="This person has hidden a shop or somebody's words (D-216)."
+    )
     google: str | None = Field(
         default=None, description="The address of the Google account that opens this one (D-205)."
     )

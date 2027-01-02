@@ -5,6 +5,7 @@ from datetime import date, datetime
 from enum import StrEnum
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Date,
@@ -126,6 +127,10 @@ class Seller(UUIDPrimaryKey, Timestamps, Base):
             unique=True,
             postgresql_where=text("tin is not null and status <> 'closed'"),
         ),
+        CheckConstraint(
+            "confirmed_number_from_santim is null or confirmed_number_from_santim >= 0",
+            name="confirmed_number_from_range",
+        ),
         Index("ix_sellers_status_review_state", "status", "review_state"),
         Index("ix_sellers_town_id", "town_id"),
     )
@@ -173,6 +178,9 @@ class Seller(UUIDPrimaryKey, Timestamps, Base):
     # D-116: set while an unpaid monthly bill pauses the shop's new orders,
     # cleared as soon as staff record the payment. Orders already placed go on.
     bill_paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # From this sum on the shop takes only orders with a phone number that Telegram confirmed (D-216);
+    # 0: every order. Empty, as every shop begins: it takes all.
+    confirmed_number_from_santim: Mapped[int | None] = mapped_column(BigInteger)
     # "We are away" (D-171, `sellers/opening.py`): since when, on which day it is back, and who
     # said so. Without a day only when MarkX did, because orders passed without an answer. Empty
     # again once it is back; `returned_at` says when that was.

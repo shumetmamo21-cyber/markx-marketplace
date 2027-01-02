@@ -19730,3 +19730,67 @@ Each holds one of the rules that the founder changed, and checks at least as muc
 ### 5. New tests
 
 `tests/unit/test_d215_units.py` (67), `tests/api/test_d215_before_anything_is_typed.py` (15, with four buyers who want the last twelve at the same moment), `tests/api/test_d215_by_the_kilo.py` (10), `test_something_digital_takes_the_number_of_this_browser` among them, `units.test.ts`, `what-the-shop-has.test.ts`, more cases in `cart-count.test.ts`, `product-results.test.ts`, `buying-words.test.ts` and `settling.test.ts`, and the journey `e2e/what-the-shop-has.mjs` (part 5): from the shop's form to a problem with three of twelve kilos, in Amharic and in English. 6 + 4 posts of the reader's own collections say now what they are sold by.
+
+## D-216 Saying no to somebody (the founder's request of 2 January 2027, part 3)
+
+**Asked for by the founder on 2 January 2027,** as part 3 of four and a last check; the founder's decisions stand in D-214, section 0. Branch `claude/vigilant-davinci-l6yr4f-part3`. **Changes** P-204-4 ("nobody can block a shop or a buyer"), D-067 (who is reported), D-172 (who may ask, and what staff see of it). **Builds on** D-204 (`core/shell.py`: one condition in every list), D-208 and D-215 (a number that Telegram confirms). **Migration 0087,** three new, empty tables and one new, empty column. **Nothing deployed.**
+
+Google Play asks it of every app in which people write for others: "Apps that provide access to publicly accessible UGC … must implement in-app functionality to report users and content, and to block users" (support.google.com/googleplay/android-developer/answer/9876937, read on 2 January 2027). Reporting was there, blocking was not.
+
+### 1. What a person does not want to see
+
+- **"Hide this shop"** stands at the foot of a shop's page, at each offer of a product, and below a shop's answer to a question. Its goods, offers and page are gone for this person: in the lists, in the search and in what it suggests, on the home page, on the page of a product, among the questions and photos there. What only this shop sells of the shared catalogue is gone with it; what others sell too stays, at the price of the others. Its page says "You have hidden this shop", with the button that brings it back.
+- **"Show me nothing more from this person"** stands at each review and each question. The words go at once, and everything else that this person writes, also later. Nobody learns who it is: the list says only under which product they wrote. An answer is the shop's, so there the shop is hidden.
+- **Without an account** it holds in this browser; whoever signs in takes the list along.
+- **The list** "What you have hidden" (`/hidden`) brings back shops and people. It is in the account under "Help and support", and each of the buttons leads there.
+- After 90 days MarkX forgets who asked a question (D-172), and with an account that is deleted who wrote its words. Then the words themselves stand on the list in the place of the person, so that they do not come back.
+- **The numbers on a card, the filters and the order of the search** count only the shops that this person sees: the document of the search is the same for everybody, and is not asked then.
+- "Another shop has it" after a declined order is written as the buyer sees it, and never names a shop that the buyer has hidden or that takes nothing from them.
+
+### 2. A shop says no
+
+- **Owner and managers take no more orders and questions** from whoever placed an order there, or asked something: the way stands at the foot of an order and below a question. What is open goes on, and it can be taken back.
+- It holds for the account and its confirmed number; of an order without an account for the number on it. **Never for a browser or an internet connection,** which a family or an honest neighbour shares: once a number is typed, that one alone counts. Nor for somebody with a confirmed number of their own who sends something to that number. A number alone is refused for 180 days, and the number of an account no longer than it belongs to it: a number comes to belong to somebody else one day.
+- **Each order and each question stands for itself:** a shop that has refused the buyer of an order does not learn that a question is of the same person, nor the other way round (D-172). A refusal by a question holds for the account alone and keeps no number, or the shop could find out by typing the numbers that it knows. Whom it refused twice it takes back twice. After 90 days nothing says any more which question it was; it still holds.
+- **The buyer reads "… takes no orders from you"** on the page of a product and in the cart as soon as MarkX knows who it is, and without an account at the latest when the number was typed, before the order is sent. Of a number that was confirmed in this browser the page says it before, and stops nobody. Never why, and the shop is never named as having been told. What other shops sell in the same cart can be ordered.
+- **"Only orders with a confirmed phone number",** for every order or from a sum on. It is off at first. Buyers read it on the page of the product and in the cart, with the one button of D-215.
+- The shop sees the name only where it sees it today: after it accepted, and not once the order ended undelivered. Else the order's code says who it is.
+
+### 3. Reports, and staff
+
+- Whoever reports a review or a question chooses between what is written and the person who wrote it. A shop reports a buyer, by an order of its own or a question.
+- Staff find the order of a reported buyer from the report. Who wrote a question they do not see, as before.
+- **"Shut out by shops"** is a new page for staff who handle cases: buyers from whom at least three shops take no orders, and shops that took no more orders from at least five buyers in 30 days. Both numbers are settings. Nothing follows from it by itself.
+
+### Room on two full pages
+
+The account page has one way more, so it carries the words for an email address that is missing, or for the one that is there, and never both. A shop's page of photos carried every text of the seller centre and every refusal of MarkX; it carries those of its own two forms, held to the API by a test in `test_d204_the_words_of_refusals.py`.
+
+### 4. PROVISIONAL values
+
+| | Value | Why |
+| --- | --- | --- |
+| P-216-1 | One person hides at most 200 shops and 200 people | More is no choice any more, and each list is asked for on every page |
+| P-216-2 | What lies in the cart from a shop goes out of it when the shop is hidden | Its offers are gone everywhere; a cart that still had them would be stuck |
+| P-216-3 | An answer and a shop's reply to a review are the shop's: there the shop is hidden, and not one person in it | Buyers never know who in a shop wrote |
+| P-216-4 | While Telegram is switched off, no shop's wish for a confirmed number holds | Nobody could confirm one, and the shop would get no orders at all |
+| P-216-5 | A shop stands on the staff's page after five buyers in 30 days | A first guess. The three shops for a buyer are the founder's words |
+| P-216-6 | The list of a browser without an account is kept for a year after something was hidden last | As long as the cookie by which the browser is known |
+| P-216-7 | With the account that is deleted goes that a shop took no orders from it | A new account begins anew, as with everything else (D-204) |
+| P-216-8 | A number alone is refused for 180 days | Long enough for a shop, and shorter than it takes until the phone company gives a number to somebody else. How long that takes is UNKNOWN |
+
+### 5. Existing tests that were changed
+
+| Test | Why |
+| --- | --- |
+| `tests/db/test_protection.py` | Three tables more that the role for analysis does not read |
+| `tests/api/test_d190_important_steps.py` | The list of what owner and staff may do has the four new ways of a shop |
+| `menu.test.ts` (shop and staff), `account-and-seller-pages.test.ts`, `guide.test.ts`, `what-a-browser-keeps.test.ts` | One page more for a shop and one for staff, one way more in the account, one answer more in Help, one cookie more that the draft about privacy names |
+| `browsing-pages.test.ts`, `sizes-on-pages.test.ts`, `last-check.test.ts` | The home page asks whether somebody has hidden something |
+| The journeys `at-the-field`, `every-page-a11y` | The new pages |
+
+None checks less than before. No test held that nobody can be blocked.
+
+### 6. New tests
+
+`tests/api/test_d216_hiding_a_shop_and_a_person.py` (17), `tests/api/test_d216_a_shop_says_no.py` (16) and the journey `e2e/saying-no.mjs` (part 5), in Amharic and in English. Pictures: `docs/design/screenshots/saying-no.md`.

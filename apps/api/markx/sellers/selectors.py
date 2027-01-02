@@ -15,6 +15,7 @@ from markx.accounts.models import AccountInvitationKind, User
 from markx.accounts.permissions import seller_capabilities
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import SellerOrder
+from markx.saying_no import hidden
 from markx.sellers.models import (
     ReviewState,
     Seller,
@@ -214,7 +215,11 @@ def public_store(db: Session, slug: str) -> tuple[Seller, Store] | None:
         .join(Store, Store.seller_id == Seller.id)
         .where(Store.slug == slug, Seller.status == SellerStatus.ACTIVE)
     ).first()
-    return (row[0], row[1]) if row is not None else None
+    if row is None:
+        return None
+    if hidden.hides_shop(db, row[0].id):  # the page says so, and brings it back (D-216)
+        raise hidden.shop_is_hidden(row[1])
+    return row[0], row[1]
 
 
 def named_stores(db: Session, slugs: Collection[str]) -> list[dict[str, Any]]:
@@ -225,12 +230,16 @@ def named_stores(db: Session, slugs: Collection[str]) -> list[dict[str, Any]]:
     if not slugs:
         return []
     rows = db.execute(
-        select(Store.slug, Store.name, Seller.status)
+        select(Store.slug, Store.name, Seller.status, Seller.id)
         .join(Seller, Seller.id == Store.seller_id)
         .where(Store.slug.in_(set(slugs)))
         .order_by(Store.slug)
     ).all()
     return [
-        {"slug": slug, "name": name, "has_page": status == SellerStatus.ACTIVE}
-        for slug, name, status in rows
+        {
+            "slug": slug,
+            "name": name,
+            "has_page": status == SellerStatus.ACTIVE and not hidden.hides_shop(db, seller_id),
+        }
+        for slug, name, status, seller_id in rows
     ]

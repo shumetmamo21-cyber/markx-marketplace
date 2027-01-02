@@ -5,7 +5,7 @@ import { safeNext } from "./safe-next";
 export const STAFF_PAGES = new Set([
   "accounts", "amharic", "asked-for", "audit", "before-customers", "bills", "catalog", "channels", "dashboard", "data-requests", "delivery", "dispatch", "exports",
   "fees", "for-shops", "invitations", "listings", "more", "my-sign-in", "ops", "orders", "pictures", "places", "problems", "products", "questions", "reports", "reviews", "rules",
-  "search", "sellers", "settings", "setup", "shops-to-call", "staff", "without-sale",
+  "search", "sellers", "settings", "setup", "shops-to-call", "shut-out", "staff", "without-sale",
 ]);
 
 /** The proxy says with this header which page of the staff area was asked for: a page's

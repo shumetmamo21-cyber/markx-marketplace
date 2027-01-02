@@ -100,6 +100,8 @@ from markx.notifications import service as notifications
 from markx.notifications.texts import PART_PARAM
 from markx.orders import service as order_service
 from markx.orders import whose_part
+from markx.saying_no import service as saying_no
+from markx.saying_no.hidden import Owner
 from markx.sellers import selectors as seller_selectors
 
 router = APIRouter()
@@ -176,6 +178,7 @@ def _me(
         email_recovery=email_links.recovers(db, user),
         has_password=user.password_hash is not None,
         limited_as_new=order_service.limited_as_new(db, user, datetime.now(UTC)),
+        hides=saying_no.hides(db, Owner(user_id=user.id)),
         google=user.google_email,
         only_google=user.google_sub is not None and not google_sign_in.another_way_stays(db, user),
         sign_in_method=method,

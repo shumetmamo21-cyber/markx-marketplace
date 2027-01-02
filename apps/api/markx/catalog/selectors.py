@@ -30,6 +30,7 @@ from markx.catalog.models import (
     ProductVariant,
 )
 from markx.core.errors import NotFound
+from markx.saying_no import hidden
 from markx.search.models import SearchDocument
 from markx.sellers.models import Seller, SellerStatus, Store
 
@@ -381,6 +382,9 @@ def public_product(db: Session, slug: str, language: str) -> dict[str, Any]:
     survivor = resolve_merged(db, product)
     if not visibility.is_shown(db, survivor):
         raise not_found
+    if survivor.owner_seller_id is not None and hidden.hides_shop(db, survivor.owner_seller_id):
+        store = db.scalar(select(Store).where(Store.seller_id == survivor.owner_seller_id))
+        raise hidden.shop_is_hidden(store)  # its own goods are gone with it (D-216)
     out = product_out(db, survivor, language)
     if survivor.id != product.id:
         out["redirected_from"] = slug

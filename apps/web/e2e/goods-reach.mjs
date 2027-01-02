@@ -19,7 +19,7 @@ import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, expect, fits, main, nothingElseWentWrong, PHONE, signIn, signInStaff, watch } from './phone.mjs';
+import { accessible, BASE, caller, expect, fits, main, nothingElseWentWrong, painted, PHONE, signIn, signInStaff, watch } from './phone.mjs';
 import { choosePlace } from './place.mjs';
 import { BRAND, BRAND_AM, messages } from './name.mjs';
 
@@ -119,8 +119,7 @@ try {
   const category = all(await done(asShop('GET', '/api/v1/catalog/categories'), 'the categories')).find((one) => one.slug === 'handmade-and-crafts').id;
   const drawn = async (colour) => {
     const board = await browser.newPage({ viewport: { width: 640, height: 640 } });
-    await board.setContent(`<body style="margin:0;background:#f4f1ea"><svg viewBox="0 0 640 640" width="640" height="640"><ellipse cx="320" cy="540" rx="190" ry="26" fill="#e3dccb"/><path d="M230 150h180l20 60c60 50 90 120 90 180 0 90-80 150-200 150s-200-60-200-150c0-60 30-130 90-180z" fill="${colour}"/><ellipse cx="320" cy="150" rx="90" ry="18" fill="#3c1d10"/></svg></body>`);
-    const picture = await board.screenshot();
+    const picture = await painted(board, `<body style="margin:0;background:#f4f1ea"><svg viewBox="0 0 640 640" width="640" height="640"><ellipse cx="320" cy="540" rx="190" ry="26" fill="#e3dccb"/><path d="M230 150h180l20 60c60 50 90 120 90 180 0 90-80 150-200 150s-200-60-200-150c0-60 30-130 90-180z" fill="${colour}"/><ellipse cx="320" cy="150" rx="90" ry="18" fill="#3c1d10"/></svg></body>`);
     await board.close();
     return picture;
   };

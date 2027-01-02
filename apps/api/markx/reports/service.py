@@ -28,6 +28,7 @@ from markx.core.brand import BRAND
 from markx.core.errors import Conflict, NotFound
 from markx.notifications import service as notifications
 from markx.offers.models import Offer, OfferStatus
+from markx.orders.models import Order, SellerOrder
 from markx.questions.models import ProductQuestion
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.trust import conflict
@@ -69,7 +70,10 @@ def _visible(db: Session, target_type: ReportTarget, target_id: uuid.UUID) -> bo
                 .where(Store.id == target_id, Seller.status == SellerStatus.ACTIVE)
             )
         )
-    if target_type == ReportTarget.QUESTION:
+    if target_type == ReportTarget.BUYER:
+        # A shop alone reports a buyer, with an order of its own (`report_buyer`).
+        return False
+    if target_type in (ReportTarget.QUESTION, ReportTarget.QUESTION_WRITER):
         # One that is only for whoever asked is on no page; the two who read it report it too.
         return bool(
             db.scalar(
@@ -96,6 +100,39 @@ def file_report(
         target_id = db.scalar(select(Store.id).where(Store.slug == store_slug))
     if target_id is None or not _visible(db, target_type, target_id):
         raise NotFound("report_target_not_found", "That item was not found.")
+    return _file(db, user_id, target_type, target_id, reason, note)
+
+
+def report_buyer(
+    db: Session, *, user_id: uuid.UUID, seller_id: uuid.UUID, seller_order_id: uuid.UUID | None,
+    question_id: uuid.UUID | None, reason: str, note: str | None,
+) -> Report:  # fmt: skip
+    """A shop reports whoever placed one of its orders, or asked it a question (D-216). MarkX knows them by
+    that order or that question, and staff find them there."""
+    if seller_order_id is not None:
+        target, target_id = ReportTarget.BUYER, seller_order_id
+        own = db.scalar(
+            select(SellerOrder.id).where(
+                SellerOrder.id == seller_order_id, SellerOrder.seller_id == seller_id
+            )
+        )
+    else:
+        assert question_id is not None
+        target, target_id = ReportTarget.QUESTION_WRITER, question_id
+        own = db.scalar(
+            select(ProductQuestion.id).where(
+                ProductQuestion.id == question_id, ProductQuestion.seller_id == seller_id
+            )
+        )
+    if own is None:
+        raise NotFound("report_target_not_found", "That item was not found.")
+    return _file(db, user_id, target, target_id, reason, note)
+
+
+def _file(
+    db: Session, user_id: uuid.UUID | None, target_type: ReportTarget, target_id: uuid.UUID,
+    reason: str, note: str | None,
+) -> Report:  # fmt: skip
     if user_id is not None and db.scalar(
         select(Report.id).where(
             Report.target_type == target_type,
@@ -134,9 +171,11 @@ def _target_seller(
         return db.scalar(select(Offer.seller_id).where(Offer.id == target_id))
     if target_type == ReportTarget.STORE:
         return db.scalar(select(Store.seller_id).where(Store.id == target_id))
-    if target_type == ReportTarget.QUESTION:
+    if target_type == ReportTarget.BUYER:
+        return db.scalar(select(SellerOrder.seller_id).where(SellerOrder.id == target_id))
+    if target_type in (ReportTarget.QUESTION, ReportTarget.QUESTION_WRITER):
         return db.scalar(select(ProductQuestion.seller_id).where(ProductQuestion.id == target_id))
-    if target_type == ReportTarget.REVIEW:
+    if target_type in (ReportTarget.REVIEW, ReportTarget.REVIEW_WRITER):
         return db.scalar(select(Review.seller_id).where(Review.id == target_id))
     return db.scalar(
         select(func.coalesce(Product.owner_seller_id, Product.proposed_by_seller_id)).where(
@@ -149,7 +188,13 @@ def _target_author(
     db: Session, target_type: ReportTarget, target_id: uuid.UUID
 ) -> uuid.UUID | None:
     """Who wrote a reported review (D-098); nobody for anything else."""
-    if target_type == ReportTarget.REVIEW:
+    if target_type == ReportTarget.BUYER:
+        return db.scalar(
+            select(Order.buyer_user_id)
+            .join(SellerOrder, SellerOrder.order_id == Order.id)
+            .where(SellerOrder.id == target_id)
+        )
+    if target_type in (ReportTarget.REVIEW, ReportTarget.REVIEW_WRITER):
         return db.scalar(select(Review.buyer_user_id).where(Review.id == target_id))
     return None
 
@@ -185,7 +230,7 @@ def resolve(
         )
     else:
         closing = [first]
-    if first.target_type == ReportTarget.QUESTION:
+    if first.target_type in (ReportTarget.QUESTION, ReportTarget.QUESTION_WRITER):
         conflict.refuse_own_question(
             actor,
             db.scalar(
@@ -251,7 +296,17 @@ def _labels(db: Session, reports: list[Report]) -> dict[tuple[str, uuid.UUID], d
                 label["product_slug"], label["store_slug"] = offer_row
         elif report.target_type == ReportTarget.STORE:
             label["store_slug"] = db.scalar(select(Store.slug).where(Store.id == report.target_id))
-        elif report.target_type == ReportTarget.QUESTION:
+        elif report.target_type == ReportTarget.BUYER:
+            # The order says who it is, to staff who may see it (D-216).
+            ordered = db.execute(
+                select(Order.code, Store.slug)
+                .join(SellerOrder, SellerOrder.order_id == Order.id)
+                .join(Store, Store.seller_id == SellerOrder.seller_id)
+                .where(SellerOrder.id == report.target_id)
+            ).first()
+            if ordered is not None:
+                label["order_code"], label["store_slug"] = ordered
+        elif report.target_type in (ReportTarget.QUESTION, ReportTarget.QUESTION_WRITER):
             asked = db.execute(
                 select(Product.slug, Store.slug, ProductQuestion.body, ProductQuestion.answer)
                 .select_from(ProductQuestion)

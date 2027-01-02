@@ -27,6 +27,8 @@ The words that the search knows (`markx/search/words.tsv`) are what people type 
 | to publish goods; a rule | ለሽያጭ ማውጣት; ይፋ ማድረግ | አትም is only to print |
 | stock; out of stock | የዕቃ ብዛት; አልቋል | not ክምችት |
 | what something is sold by (D-215): piece, pair, pack, kilo, quintal, litre, metre | ፍሬ, ጥንድ, ፓኬት, ኪሎ, ኩንታል, ሊትር, ሜትር | 3 ኪሎ; በኪሎ 900 ብር (ETB 900 a kilo). The same word for one and for many |
+| to hide (a shop, a person); to show again (D-216) | መደበቅ; እንደገና ማሳየት | ይህን ሱቅ ደብቅ; እንደገና አሳይ. Not ማገድ, which is what MarkX does to an account |
+| a shop takes no orders from somebody | ትዕዛዝ አለመቀበል | ይህ ሱቅ ከእርስዎ ትዕዛዝ አይቀበልም |
 | a confirmed phone number; to confirm it | የተረጋገጠ ስልክ ቁጥር; ቁጥር ማረጋገጥ | ቁጥሬን በቴሌግራም አረጋግጥ |
 | rider; courier company | ሞተረኛ; አድራሽ ድርጅት | የሱቁ ሞተረኛ |
 | photo, picture | ፎቶ | not ስዕል, ምስል |

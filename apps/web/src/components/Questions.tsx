@@ -2,12 +2,13 @@ import type { components } from "@/lib/api/schema";
 import { askTexts } from "@/lib/asked-words";
 import { timeAgo } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
-import { reportTexts } from "@/lib/report";
+import { hideTexts, reportTexts } from "@/lib/report";
 import { openingWords } from "@/lib/shop-hours";
 import { BADGE, CARD, HEADING } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
 
 import { AskShop } from "./AskShop";
+import { HidePerson, HideShop } from "./HideThis";
 import { PageLink } from "./PageLink";
 import { ReportForm } from "./ReportForm";
 
@@ -23,6 +24,8 @@ function One({ one, lang, t, children }: { one: Asked; lang: Locale; t: Messages
         <div className="border-l-4 border-highland pl-3">
           <PageLink href={`/${lang}/s/${one.store_slug}`} className="inline-flex min-h-12 items-center text-sm font-bold wrap-anywhere hover:underline">{one.store_name}</PageLink>
           <p lang={langOf(one.answer, lang)} className="whitespace-pre-line wrap-anywhere">{one.answer}</p>
+          {/* An answer is the shop's: whoever wants to read no more of it hides the shop (D-216). */}
+          {"taken_down" in one ? null : <HideShop slug={one.store_slug} name={one.store_name} list={`/${lang}/hidden`} t={hideTexts(t)} />}
         </div>
       ) : <p className="text-sm text-slate"><span className="font-semibold wrap-anywhere">{one.store_name}</span>{"taken_down" in one && one.taken_down ? null : <> · {t.questions.waits}</>}</p>}
       <p className="text-sm text-slate">{fill(t.questions.asked, { ago: timeAgo(one.asked_at, lang) })}</p>
@@ -62,7 +65,10 @@ export function Questions({ product, path, keep, offers, standing, mine, signedI
       {others.length ? (
         <ul className="grid gap-3 lg:grid-cols-2">
           {others.map((one) => (
-            <One key={one.id} one={one} lang={lang} t={t}><ReportForm target={{ type: "question", id: one.id }} t={report} /></One>
+            <One key={one.id} one={one} lang={lang} t={t}>
+              <HidePerson of={{ question_id: one.id }} list={`/${lang}/hidden`} t={hideTexts(t)} />
+              <ReportForm target={{ type: "question", id: one.id }} writer="question_writer" t={report} />
+            </One>
           ))}
         </ul>
       ) : mine.length ? null : <p className="text-sm">{q.none}</p>}

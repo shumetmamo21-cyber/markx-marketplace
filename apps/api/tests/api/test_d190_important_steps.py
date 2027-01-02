@@ -741,6 +741,11 @@ EVERYDAY = {
     "POST /seller/{seller_id}/documents/{document_id}/link",
     "POST /seller/{seller_id}/first-steps",
     "PUT /seller/{seller_id}/hours",
+    # D-216: taken back with one press, and they move no money and nobody's goods.
+    "POST /seller/{seller_id}/buyers-refused",
+    "DELETE /seller/{seller_id}/buyers-refused/{refusal_id}",
+    "PUT /seller/{seller_id}/buyers-refused/confirmed-numbers",
+    "POST /seller/{seller_id}/reports",
     "DELETE /seller/{seller_id}/invitations/{invitation_id}",
     "PATCH /seller/{seller_id}/legal",
     "POST /seller/{seller_id}/listings",

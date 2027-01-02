@@ -990,6 +990,14 @@ jobs:
         env:
           MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
         run: node e2e/what-the-shop-has.mjs "$RUNNER_TEMP/shots"
+      # D-216: somebody hides a shop and a person, and a shop takes no orders from a buyer, or only with a confirmed
+      # number. The same bot. It leaves one accepted order of a guest.
+      - name: Saying no to somebody (Telegram played by the journey)
+        if: matrix.part == 5
+        working-directory: apps/web
+        env:
+          MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+        run: node e2e/saying-no.mjs "$RUNNER_TEMP/shots"
       # D-209: one product in several sizes and colours, from the shop's form to a size that does not fit.
       - name: One product in several sizes and colours
         if: matrix.part == 5

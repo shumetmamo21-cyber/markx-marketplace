@@ -4052,6 +4052,49 @@
         "title": "BuyerSellerOrderOut",
         "type": "object"
       },
+      "BuyerToLookAtOut": {
+        "properties": {
+          "last_at": {
+            "format": "date-time",
+            "title": "Last At",
+            "type": "string"
+          },
+          "orders": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Masked, where MarkX knows it.",
+            "title": "Phone"
+          },
+          "shops": {
+            "items": {
+              "$ref": "#/components/schemas/ShopNameOut"
+            },
+            "title": "Shops",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shops",
+          "orders",
+          "phone",
+          "last_at"
+        ],
+        "title": "BuyerToLookAtOut",
+        "type": "object"
+      },
       "ByPhoneOut": {
         "additionalProperties": false,
         "description": "For staff: whether the buyer may confirm this part by phone now, and what was written down\nwhen they did (D-183).",
@@ -5444,6 +5487,29 @@
           "failed"
         ],
         "title": "ConfirmWordsOut",
+        "type": "object"
+      },
+      "ConfirmedNumbersIn": {
+        "properties": {
+          "from_santim": {
+            "anyOf": [
+              {
+                "maximum": 10000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0: every order; null: no order needs one.",
+            "title": "From Santim"
+          }
+        },
+        "required": [
+          "from_santim"
+        ],
+        "title": "ConfirmedNumbersIn",
         "type": "object"
       },
       "ConversationOut": {
@@ -9314,6 +9380,132 @@
         "title": "HelpOut",
         "type": "object"
       },
+      "HiddenOut": {
+        "properties": {
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/HiddenPersonOut"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "shops": {
+            "items": {
+              "$ref": "#/components/schemas/HiddenShopOut"
+            },
+            "title": "Shops",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shops",
+          "people"
+        ],
+        "title": "HiddenOut",
+        "type": "object"
+      },
+      "HiddenPersonOut": {
+        "description": "Nobody learns who it is: only under which product they wrote.",
+        "properties": {
+          "hidden_at": {
+            "format": "date-time",
+            "title": "Hidden At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "product_name",
+          "hidden_at"
+        ],
+        "title": "HiddenPersonOut",
+        "type": "object"
+      },
+      "HiddenShopOut": {
+        "properties": {
+          "hidden_at": {
+            "format": "date-time",
+            "title": "Hidden At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "store_name": {
+            "title": "Store Name",
+            "type": "string"
+          },
+          "store_slug": {
+            "title": "Store Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "store_slug",
+          "store_name",
+          "hidden_at"
+        ],
+        "title": "HiddenShopOut",
+        "type": "object"
+      },
+      "HideShopIn": {
+        "properties": {
+          "store_slug": {
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "title": "Store Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_slug"
+        ],
+        "title": "HideShopIn",
+        "type": "object"
+      },
+      "HideWriterIn": {
+        "description": "Whoever wrote this review, or asked this question.",
+        "properties": {
+          "question_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Id"
+          },
+          "review_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Id"
+          }
+        },
+        "title": "HideWriterIn",
+        "type": "object"
+      },
       "HomeOut": {
         "additionalProperties": false,
         "description": "The home page (D-179): its rows, each full or empty, and all the other products. No\nproduct stands in it twice. While fewer than 36 can be ordered now, the rows are empty and\n`others` holds all.",
@@ -10780,6 +10972,12 @@
           "has_password": {
             "default": false,
             "title": "Has Password",
+            "type": "boolean"
+          },
+          "hides": {
+            "default": false,
+            "description": "This person has hidden a shop or somebody's words (D-216).",
+            "title": "Hides",
             "type": "boolean"
           },
           "id": {
@@ -18209,6 +18407,122 @@
         "title": "ReferenceCountedOut",
         "type": "object"
       },
+      "RefuseBuyerIn": {
+        "description": "Whoever placed this order, or asked this question.",
+        "properties": {
+          "question_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Id"
+          },
+          "seller_order_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Order Id"
+          }
+        },
+        "title": "RefuseBuyerIn",
+        "type": "object"
+      },
+      "RefusedBuyerOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While the shop may see it (blueprint C.5).",
+            "title": "Name"
+          },
+          "order_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Code"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None as well once it is forgotten who asked it: then neither order nor question is named.",
+            "title": "Question"
+          },
+          "refused_at": {
+            "format": "date-time",
+            "title": "Refused At",
+            "type": "string"
+          },
+          "seller_order_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Order Id"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of somebody without an account the number is refused, for some time (P-216-8).",
+            "title": "Until"
+          }
+        },
+        "required": [
+          "id",
+          "seller_order_id",
+          "order_code",
+          "name",
+          "question",
+          "refused_at",
+          "until"
+        ],
+        "title": "RefusedBuyerOut",
+        "type": "object"
+      },
       "RefusedLatelyOut": {
         "description": "People who were turned away in the last 24 hours, and by which rule (D-208).",
         "properties": {
@@ -18526,6 +18840,55 @@
         "title": "ReorderOut",
         "type": "object"
       },
+      "ReportBuyerIn": {
+        "description": "A shop reports whoever placed this order, or asked this question.",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "question_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Id"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReportReason"
+          },
+          "seller_order_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Order Id"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ReportBuyerIn",
+        "type": "object"
+      },
       "ReportIn": {
         "description": "What is reported, and why. A store is named by its id or its link\nname (`store_slug`, as on its page); everything else by its id.",
         "properties": {
@@ -18626,7 +18989,10 @@
           "offer",
           "store",
           "review",
-          "question"
+          "question",
+          "buyer",
+          "review_writer",
+          "question_writer"
         ],
         "title": "ReportTarget",
         "type": "string"
@@ -19737,6 +20103,41 @@
           "state"
         ],
         "title": "RuleVersionOut",
+        "type": "object"
+      },
+      "SayingNoOut": {
+        "description": "From whom the shop takes no orders, and when it wants a confirmed number.",
+        "properties": {
+          "buyers": {
+            "items": {
+              "$ref": "#/components/schemas/RefusedBuyerOut"
+            },
+            "title": "Buyers",
+            "type": "array"
+          },
+          "can_confirm_numbers": {
+            "description": "MarkX can confirm phone numbers in Telegram now.",
+            "title": "Can Confirm Numbers",
+            "type": "boolean"
+          },
+          "confirmed_number_from_santim": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed Number From Santim"
+          }
+        },
+        "required": [
+          "buyers",
+          "confirmed_number_from_santim",
+          "can_confirm_numbers"
+        ],
+        "title": "SayingNoOut",
         "type": "object"
       },
       "SearchOut": {
@@ -22754,6 +23155,20 @@
         "title": "ShopDoneIn",
         "type": "object"
       },
+      "ShopHiddenOut": {
+        "properties": {
+          "out_of_the_cart": {
+            "description": "So many lines of this shop went out of the cart.",
+            "title": "Out Of The Cart",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "out_of_the_cart"
+        ],
+        "title": "ShopHiddenOut",
+        "type": "object"
+      },
       "ShopHoursIn": {
         "additionalProperties": false,
         "properties": {
@@ -22914,6 +23329,24 @@
           "slug"
         ],
         "title": "ShopLinkOut",
+        "type": "object"
+      },
+      "ShopNameOut": {
+        "properties": {
+          "store_name": {
+            "title": "Store Name",
+            "type": "string"
+          },
+          "store_slug": {
+            "title": "Store Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_slug",
+          "store_name"
+        ],
+        "title": "ShopNameOut",
         "type": "object"
       },
       "ShopPriceListOut": {
@@ -23292,6 +23725,35 @@
           "told_on"
         ],
         "title": "ShopToCallOut",
+        "type": "object"
+      },
+      "ShopToLookAtOut": {
+        "properties": {
+          "buyers": {
+            "title": "Buyers",
+            "type": "integer"
+          },
+          "seller_id": {
+            "format": "uuid",
+            "title": "Seller Id",
+            "type": "string"
+          },
+          "store_name": {
+            "title": "Store Name",
+            "type": "string"
+          },
+          "store_slug": {
+            "title": "Store Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_slug",
+          "store_name",
+          "seller_id",
+          "buyers"
+        ],
+        "title": "ShopToLookAtOut",
         "type": "object"
       },
       "ShopTownIn": {
@@ -24485,6 +24947,17 @@
           "open_reports_on_target": {
             "title": "Open Reports On Target",
             "type": "integer"
+          },
+          "order_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Code"
           },
           "product_slug": {
             "anyOf": [
@@ -26738,6 +27211,45 @@
         "title": "ThrowAwayIn",
         "type": "object"
       },
+      "ToLookAtOut": {
+        "properties": {
+          "buyers": {
+            "items": {
+              "$ref": "#/components/schemas/BuyerToLookAtOut"
+            },
+            "title": "Buyers",
+            "type": "array"
+          },
+          "by_shops": {
+            "title": "By Shops",
+            "type": "integer"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "of_buyers": {
+            "title": "Of Buyers",
+            "type": "integer"
+          },
+          "shops": {
+            "items": {
+              "$ref": "#/components/schemas/ShopToLookAtOut"
+            },
+            "title": "Shops",
+            "type": "array"
+          }
+        },
+        "required": [
+          "by_shops",
+          "of_buyers",
+          "days",
+          "buyers",
+          "shops"
+        ],
+        "title": "ToLookAtOut",
+        "type": "object"
+      },
       "TodayOut": {
         "description": "The staff area's first page (D-148).",
         "properties": {
@@ -27388,6 +27900,64 @@
           "region_name_en"
         ],
         "title": "WhereOut",
+        "type": "object"
+      },
+      "WhomOut": {
+        "description": "Whoever placed an order, or asked a question, as the shop knows them.",
+        "properties": {
+          "known": {
+            "description": "MarkX still knows who it is.",
+            "title": "Known",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While the shop may see it: after it accepted the order.",
+            "title": "Name"
+          },
+          "order_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Code"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "refused": {
+            "description": "The shop takes no orders from them already.",
+            "title": "Refused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "order_code",
+          "name",
+          "question",
+          "known",
+          "refused"
+        ],
+        "title": "WhomOut",
         "type": "object"
       },
       "WishOut": {
@@ -29178,6 +29748,28 @@
         "summary": "Decide Channel",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/buyers-refused": {
+      "get": {
+        "description": "Buyers whom several shops have shut out, and shops that shut out many. Nothing follows from it by\nitself.",
+        "operationId": "to_look_at_api_v1_admin_buyers_refused_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToLookAtOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "To Look At",
+        "tags": [
+          "admin: buyers refused"
         ]
       }
     },
@@ -33293,7 +33885,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "pattern": "^(product|offer|store|review|question)$",
+                  "pattern": "^(product|offer|store|review|question|buyer|review_writer|question_writer)$",
                   "type": "string"
                 },
                 {
@@ -39160,6 +39752,220 @@
         ]
       }
     },
+    "/api/v1/hidden": {
+      "get": {
+        "description": "The shops and the people whom this person has hidden, to bring them back.",
+        "operationId": "what_is_hidden_api_v1_hidden_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HiddenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What Is Hidden",
+        "tags": [
+          "hidden"
+        ]
+      }
+    },
+    "/api/v1/hidden/people": {
+      "post": {
+        "description": "Nothing more from whoever wrote this review or asked this question. Nobody learns who it is.",
+        "operationId": "hide_a_person_api_v1_hidden_people_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HideWriterIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hide A Person",
+        "tags": [
+          "hidden"
+        ]
+      }
+    },
+    "/api/v1/hidden/shops": {
+      "post": {
+        "description": "Its goods, offers and page are gone for this person, everywhere. Signed in or not.",
+        "operationId": "hide_a_shop_api_v1_hidden_shops_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HideShopIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopHiddenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hide A Shop",
+        "tags": [
+          "hidden"
+        ]
+      }
+    },
+    "/api/v1/hidden/shops/{slug}": {
+      "delete": {
+        "operationId": "bring_a_shop_back_api_v1_hidden_shops__slug__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bring A Shop Back",
+        "tags": [
+          "hidden"
+        ]
+      }
+    },
+    "/api/v1/hidden/{hidden_id}": {
+      "delete": {
+        "operationId": "bring_back_api_v1_hidden__hidden_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hidden_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hidden Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bring Back",
+        "tags": [
+          "hidden"
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "read_me_api_v1_me_get",
@@ -44029,6 +44835,287 @@
         "summary": "Change Buyer Payment Account",
         "tags": [
           "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/buyers-refused": {
+      "get": {
+        "description": "From whom this shop takes no orders, and when it wants a confirmed phone number.",
+        "operationId": "buyers_refused_api_v1_seller__seller_id__buyers_refused_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SayingNoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Buyers Refused",
+        "tags": [
+          "seller: buyers refused"
+        ]
+      },
+      "post": {
+        "description": "Take no more orders and questions from whoever placed this order, or asked this. What is open goes\non; the buyer is not told, and reads it when they order here again.",
+        "operationId": "refuse_a_buyer_api_v1_seller__seller_id__buyers_refused_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefuseBuyerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SayingNoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refuse A Buyer",
+        "tags": [
+          "seller: buyers refused"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/buyers-refused/confirmed-numbers": {
+      "put": {
+        "description": "From which sum on this shop takes only orders with a phone number that Telegram confirmed.",
+        "operationId": "only_confirmed_numbers_api_v1_seller__seller_id__buyers_refused_confirmed_numbers_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmedNumbersIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SayingNoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Only Confirmed Numbers",
+        "tags": [
+          "seller: buyers refused"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/buyers-refused/whom": {
+      "get": {
+        "description": "Whoever placed this order or asked this question, before the shop says no to them.",
+        "operationId": "whom_is_it_api_v1_seller__seller_id__buyers_refused_whom_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "seller_order_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seller Order Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "question_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Question Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhomOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Whom Is It",
+        "tags": [
+          "seller: buyers refused"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/buyers-refused/{refusal_id}": {
+      "delete": {
+        "operationId": "take_a_buyer_again_api_v1_seller__seller_id__buyers_refused__refusal_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "refusal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Refusal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SayingNoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take A Buyer Again",
+        "tags": [
+          "seller: buyers refused"
         ]
       }
     },
@@ -49686,6 +50773,60 @@
         "summary": "Answer Question",
         "tags": [
           "seller: questions"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/reports": {
+      "post": {
+        "description": "A shop reports a buyer to MarkX (D-216): whoever placed one of its orders, or asked it something.",
+        "operationId": "report_a_buyer_api_v1_seller__seller_id__reports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportBuyerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report A Buyer",
+        "tags": [
+          "seller: reports"
         ]
       }
     },

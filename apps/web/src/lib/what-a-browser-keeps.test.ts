@@ -31,6 +31,7 @@ const SAID: Record<string, string> = {
   csrf: "That you are signed in: for 90 days",
   browser: "That this browser is known to you: one year",
   cart: "Your cart as a visitor: 30 days",
+  hides: "That you have hidden something without an account: one year",
   lang: "Your language, and the town or the area",
   place: "Your language, and the town or the area",
   tg_sign_in: "the steps of signing in with Telegram",

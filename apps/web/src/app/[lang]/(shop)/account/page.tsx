@@ -22,11 +22,11 @@ import { accountHref, accountSignIn, accountView, initialOf, showsMenu, showsPar
 import { accountErrors, accountWords, addressWords } from "@/lib/account-words";
 import { tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { settingsWords, shownAs } from "@/lib/email-sign-in";
+import { addEmailWords, settingsWords, shownAs } from "@/lib/email-sign-in";
 import { formatDateTime } from "@/lib/format";
 import { myPlace } from "@/lib/here";
 import { fill, isLocale } from "@/lib/i18n";
-import { BACK, BELL, BOX, GLOBE, HELP, LOCK, NEXT, PENCIL, PEOPLE, PERSON, PIN, RECEIPT, SHOP, STAR } from "@/lib/icons";
+import { BACK, BELL, BOX, GLOBE, HELP, LOCK, NEXT, PENCIL, PEOPLE, PERSON, PIN, RECEIPT, SHIELD, SHOP, STAR } from "@/lib/icons";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { askedMore } from "@/lib/more";
@@ -277,7 +277,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
                 <>
                   <p className="text-slate">{e.withTelegramOnly}</p>
                   <h3 className="font-bold">{e.addTitle}</h3>
-                  {proof === "none" ? <AddEmailForm lang={lang} t={emailText} minLength={methods.password_min_length} /> : (
+                  {proof === "none" ? <AddEmailForm lang={lang} t={{ email: addEmailWords(e), apiErrors }} minLength={methods.password_min_length} /> : (
                     <div className="space-y-2" data-sign-in-again="">
                       <p className="text-sm">{a.telegram.signInLead}</p>
                       <SignOutButton label={a.telegram.signInAgain} home={signInAgain} />
@@ -378,7 +378,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
         <>
           <section aria-labelledby="account-help" className="space-y-3">
             <PartTitle menu={menu} id="account-help">{a.helpTitle}</PartTitle>
-            <Rows places={[{ href: `/${lang}/help`, icon: HELP, title: a.helpAnswers }, { href: `/${lang}/help#help-contact`, icon: PEOPLE, title: a.helpContact }]} />
+            <Rows places={[{ href: `/${lang}/help`, icon: HELP, title: a.helpAnswers }, { href: `/${lang}/help#help-contact`, icon: PEOPLE, title: a.helpContact }, { href: `/${lang}/hidden`, icon: SHIELD, title: t.hidden.title }]} />
           </section>
           <section aria-labelledby="privacy" className={box}>
             <h2 id="privacy" className={HEADING}>{a.privacyTitle}</h2>

@@ -108,7 +108,10 @@
     "deliveryMarkxSome": "In some areas of Addis Ababa [[brand]] has a price of its own. It holds there where a shop has set none.",
     "deliveryGuest": "You can do that without an account too.",
     "codeLost": "You have lost your phone, or cannot show the code? Tell the shop or [[brand]] from any phone. [[brand]]’s staff call, ask what only you know, and then you get the goods without the code. With an email address and a password you can open your orders on any phone.",
-    "deliveryLate": "When the shop has not sent it in the time that was promised, the page of the order says so. Then you can call the shop or cancel, also when it is packed already. The page also says until which day an order is kept."
+    "deliveryLate": "When the shop has not sent it in the time that was promised, the page of the order says so. Then you can call the shop or cancel, also when it is packed already. The page also says until which day an order is kept.",
+    "hideTitle": "You do not want to see a shop, or what somebody writes",
+    "hideText": "At the bottom of a shop’s page press “Hide this shop”: its goods, its offers and its page are gone for you, also in the search. Below a review or a question press “Show me nothing more from this person”. Nobody is told. Under “What you have hidden” you bring them back; you find it in your account under “Help and support”. Without an account your browser keeps the list.",
+    "hideRefused": "A shop may take no more orders from a buyer, for example when somebody orders and never takes the goods. You read it on the page of its products. Other shops are not concerned."
   },
   "search": {
     "label": "Search products",
@@ -420,7 +423,8 @@
     "stops": "Not delivered to {place}: {goods}. Without that, the rest is delivered.",
     "stopsCollect": "You can also pick up everything at the shop in {town}.",
     "problem_choice": "This product comes in several sizes or colours now. Choose yours.",
-    "problem_not_here": "This is sold on the website alone, and not in the app or inside Telegram. Take it out to order the rest, or open your cart in the browser."
+    "problem_not_here": "This is sold on the website alone, and not in the app or inside Telegram. Take it out to order the rest, or open your cart in the browser.",
+    "problem_refused": "This shop takes no orders from you. Remove this. You can order from other shops."
   },
   "checkout": {
     "title": "Checkout",
@@ -1211,7 +1215,17 @@
     "draft_goes_up": "This one is being put up now.",
     "draft_not_complete": "Something is still missing in this draft.",
     "photo_not_found": "That photo is not there any more.",
-    "channel_not_found": "That channel is not there any more."
+    "channel_not_found": "That channel is not there any more.",
+    "hidden_full": "You have hidden very many. Bring some of them back first.",
+    "own_store_hidden": "You work for this shop: you cannot hide it.",
+    "own_words_hidden": "You wrote this yourself.",
+    "words_not_found": "This is not there any more.",
+    "hidden_not_found": "This is not there any more. Perhaps you have brought it back already.",
+    "buyer_forgotten": "[[brand]] does not know any more who this was.",
+    "refusal_not_found": "This is not there any more.",
+    "numbers_not_confirmed_now": "[[brand]] cannot confirm phone numbers at the moment.",
+    "shop_takes_no_questions_from_you": "This shop takes no questions from you.",
+    "shop_takes_none_from_you": "This shop takes no orders from you."
   },
   "seller": {
     "title": "Seller centre",
@@ -2502,7 +2516,10 @@
       "offer": "A listing",
       "store": "A shop",
       "review": "A review",
-      "question": "A question"
+      "question": "A question",
+      "buyer": "A buyer",
+      "review_writer": "Who wrote a review",
+      "question_writer": "Who asked a question"
     },
     "reportReason": {
       "counterfeit": "Counterfeit",
@@ -2628,7 +2645,11 @@
     "note": "Anything else [[brand]] should know (optional)",
     "send": "Send report",
     "thanks": "Thank you. [[brand]] will look at it.",
-    "question": "Report this question"
+    "question": "Report this question",
+    "what": "What do you report?",
+    "whatWords": "What is written here",
+    "whatPerson": "The person who wrote it",
+    "buyer": "Report this buyer to [[brand]]"
   },
   "pictures": {
     "title": "Pictures",
@@ -3697,7 +3718,8 @@
     "answerRest": "Before a day of rest for everybody [[brand]] tells you, a week ahead. On that day your shop counts as closed, and one press says that you are open.",
     "packLate": "Send it in the time that the buyer was promised. When that time is over [[brand]] tells you once, and the buyer, who can then cancel it.",
     "price5": "Do you have a channel in Telegram? Under “Offers”, “Price list for your channel” makes a list of what buyers can order from you now, to copy or to share; /offers in Telegram makes the same list, to forward.",
-    "product6": "Do you sell in a Telegram channel already? Pass your posts on to [[brand]]'s bot, also a hundred at once: they become drafts, and you put them up with one press. From TikTok or Facebook, paste the text of a post into “List an item”."
+    "product6": "Do you sell in a Telegram channel already? Pass your posts on to [[brand]]'s bot, also a hundred at once: they become drafts, and you put them up with one press. From TikTok or Facebook, paste the text of a post into “List an item”.",
+    "answerRefuse": "Somebody orders and never takes the goods? At the bottom of the order you say that your shop takes no more orders from them. Under “Orders you do not take” you take it back, and say whether you want only orders with a confirmed phone number."
   },
   "staffMenu": {
     "today": "Today",
@@ -4953,6 +4975,9 @@
     "forShops": {
       "noTelegram": "On the website",
       "opensSite": "The link opens the form on the website."
+    },
+    "refusing": {
+      "numberLead": "Buyers confirm their number with one press. It is their own then, and somebody answers it. Buyers read it on the page of your products."
     }
   },
   "phone": {
@@ -5313,5 +5338,63 @@
     "metre_one": "metre",
     "metre_many": "metres",
     "metre_price": "{price} a metre"
+  },
+  "hidden": {
+    "title": "What you have hidden",
+    "lead": "Only you know this. Nobody is told that you have hidden them.",
+    "inThisBrowser": "It is kept in this browser. Once you sign in, your account keeps it.",
+    "none": "You have hidden nothing.",
+    "noneHow": "A shop you hide on its page; a person below a review or a question.",
+    "shops": "Shops",
+    "people": "People",
+    "somebody": "Somebody who wrote about {product}",
+    "since": "Hidden on {date}",
+    "back": "Show again",
+    "isBack": "It is there again.",
+    "shop": "Hide this shop",
+    "shopLead": "You do not see its goods, its offers and its page any more, also not in the search. What lies in your cart from there goes out of it. The shop is not told. An order that is open goes on.",
+    "shopYes": "Yes, hide it",
+    "shopDone": "You do not see {shop} any more.",
+    "shopGone": "You have hidden {shop}.",
+    "person": "Show me nothing more from this person",
+    "personDone": "Done. You see nothing more from this person.",
+    "toList": "What you have hidden"
+  },
+  "refusing": {
+    "nav": "Orders you do not take",
+    "lead": "Here you say from whom your shop takes no orders, and whether you want a confirmed phone number.",
+    "toThisOrder": "Take no more orders from this buyer, or report them",
+    "toThisQuestion": "Take no more questions from this person, or report them",
+    "whoOrdered": "{name}, order {code}",
+    "whoAsked": "Whoever asked you: “{question}”",
+    "what": "Your shop takes no more orders and no more questions from them. What is open goes on. They are not told; they read it when they want to order from you again, and not why. Other shops are not concerned.",
+    "press": "Take no more orders from them",
+    "done": "Your shop takes no more orders from them.",
+    "listTitle": "From whom you take no orders",
+    "none": "Your shop takes orders from everybody.",
+    "noneHow": "You find the way to it at the bottom of an order, and below a question.",
+    "since": "Since {date}",
+    "again": "Take orders again",
+    "againDone": "Taken back.",
+    "numberTitle": "Only with a confirmed phone number",
+    "numberLead": "Buyers confirm their number in Telegram with one press. It is their own then, and somebody answers it. Buyers read it on the page of your products. Some have no Telegram: they cannot order from you then.",
+    "numberOff": "I take every order",
+    "numberAll": "Only orders with a confirmed number",
+    "numberFrom": "Only from a sum on",
+    "numberSum": "From how many birr on",
+    "numberSave": "Save",
+    "numberSaved": "Saved.",
+    "numberNotNow": "[[brand]] cannot confirm phone numbers at the moment, so every order comes as before.",
+    "staffTitle": "Shut out by shops",
+    "staffLead": "Nothing follows from this by itself: nobody is shut out of [[brand]] because of it. Look at the orders, and talk to both sides.",
+    "staffBuyers": "Buyers from whom at least {count} shops take no orders",
+    "staffShops": "Shops that took no more orders from at least {count} buyers in {days} days",
+    "staffNone": "None.",
+    "staffUnknown": "A number that is not known any more",
+    "staffCount": "{count} buyers",
+    "staffLast": "last on {date}",
+    "twice": "Each one stands for itself. Somebody to whom you said no by two orders or questions can order again once you have taken both back.",
+    "whoAskedOnce": "Somebody who asked you something",
+    "sinceUntil": "Since {date}, until {until}: they ordered without an account, so your shop knows them only by their number, and a number can come to belong to somebody else."
   }
 }

@@ -103,6 +103,7 @@ from markx.orders.schemas import (
     WithoutSaleListOut,
 )
 from markx.phones.schemas import PhoneHereIn, PhoneYesIn
+from markx.saying_no import refusals
 from markx.trust.models import CaseDecision
 
 router = APIRouter()
@@ -169,6 +170,22 @@ def _browser(request: Request, response: Response, db: Db) -> str:
     return token
 
 
+def _shown(
+    request: Request,
+    principal: Principal | None,
+    db: Db,
+    cart: Cart | None,
+    lang: str,
+    zone: str | None,
+) -> dict[str, Any]:
+    """The cart, as whoever asks may order it: a shop may take nothing from them (D-216). A number that was
+    confirmed in this browser stops nobody here: somebody else of the family may type their own."""
+    who = refusals.buyer(
+        db, principal.user if principal else None, here=None, now=datetime.now(UTC)
+    )
+    return selectors.cart_view(db, cart, lang, zone_code=zone, who=who)
+
+
 # -- cart ------------------------------------------------------------------------
 
 
@@ -183,7 +200,7 @@ def read_cart(
 ) -> CartOut:
     """The cart with today's prices and stock, and what changed (C-06)."""
     cart = _cart(request, response, principal, db, create=False)
-    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=zone))
+    return CartOut.model_validate(_shown(request, principal, db, cart, lang, zone))
 
 
 @router.get("/cart/count", response_model=CartCountOut, tags=["cart"])
@@ -227,7 +244,7 @@ def set_cart_item(
         note=body.note if "note" in body.model_fields_set else ...,
         keep_larger=body.keep_larger is True,
     )  # fmt: skip
-    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=_still(db, zone)))
+    return CartOut.model_validate(_shown(request, principal, db, cart, lang, _still(db, zone)))
 
 
 @router.delete("/cart/items/{offer_id}", response_model=CartOut, tags=["cart"])
@@ -243,7 +260,7 @@ def remove_cart_item(
     cart = _cart(request, response, principal, db, create=False)
     if cart is not None:
         service.remove_cart_item(db, cart, offer_id)
-    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=_still(db, zone)))
+    return CartOut.model_validate(_shown(request, principal, db, cart, lang, _still(db, zone)))
 
 
 @router.delete("/cart", response_model=CartOut, tags=["cart"])
@@ -258,7 +275,7 @@ def clear_cart(
     cart = _cart(request, response, principal, db, create=False)
     if cart is not None:
         service.clear_cart(db, cart)
-    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=_still(db, zone)))
+    return CartOut.model_validate(_shown(request, principal, db, cart, lang, _still(db, zone)))
 
 
 @router.post("/cart/accept-changes", response_model=CartOut, tags=["cart"])
@@ -274,7 +291,7 @@ def accept_cart_changes(
     cart = _cart(request, response, principal, db, create=False)
     if cart is not None:
         service.accept_cart_changes(db, cart)
-    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=_still(db, zone)))
+    return CartOut.model_validate(_shown(request, principal, db, cart, lang, _still(db, zone)))
 
 
 # -- checkout --------------------------------------------------------------------
@@ -318,7 +335,8 @@ def quote_checkout(
     _browser(request, response, db)
     quote = service.build_quote(
         db, buyer.user, cart, address_id=body.address_id, pick_up=_picks_up(body),
-        deliveries=_choices(body),
+        deliveries=_choices(body), language="en" if lang == "en" else "am",
+        browser_token=browsers.presented(cookies.read(request, "browser")),
     )  # fmt: skip
     return QuoteOut.model_validate(selectors.quote_out(db, quote, lang, guest=False))
 

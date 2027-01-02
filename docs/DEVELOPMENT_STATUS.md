@@ -98,7 +98,8 @@
   all of it was played together, from the first visit to a shop to the founder's own evening, and what it found is repaired (D-212);
   the checks have room again: each needs at most two thirds of the time that it may take (D-214);
   a buyer orders as many pieces as the shop has once the own number is confirmed in Telegram, which the page offers before
-  anything is typed, and a shop sells by the kilo, the metre and so on (D-215).
+  anything is typed, and a shop sells by the kilo, the metre and so on (D-215);
+  a person hides a shop or what somebody writes, and a shop takes no orders from a buyer, or only with a confirmed number (D-216).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
@@ -214,6 +215,10 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Saying no to somebody (2 January 2027, D-216)
+
+Part 3 of the founder's request of 2 January 2027. Branch `claude/vigilant-davinci-l6yr4f-part3`, from `main` after D-215. **Migration 0087** (three new, empty tables; from which sum on a shop wants a confirmed number). **Nothing deployed.** "Hide this shop" and "Show me nothing more from this person", with or without an account, and a list that brings them back; a shop takes no more orders and questions from a buyer, or only orders with a confirmed number; a shop reports a buyer, and a person whoever wrote; staff see who is shut out by several shops. Google Play asks for it: `docs/google-play/rules.md`. Details: `docs/DECISIONS.md`, D-216.
 
 ## A buyer may order what the shop has (2 January 2027, D-215)
 

@@ -19,6 +19,7 @@ from markx.core.errors import NotFound
 from markx.core.storage import public_url
 from markx.images.copies import taken_down_with_its_listing
 from markx.images.service import main_key, taken_down_url, thumb_key
+from markx.saying_no import hidden
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.sellers.selectors import named_stores
 
@@ -71,6 +72,7 @@ def public_images(db: Session, slug: str) -> dict[str, Any]:
             ~taken_down_with_its_listing(),
             Seller.status == SellerStatus.ACTIVE,
             Seller.verification_level >= min_level,
+            hidden.not_hidden(db, Seller.id),
         )
         .order_by(ProductImage.created_at, ProductImage.id)
     ).all()

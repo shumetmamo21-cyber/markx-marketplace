@@ -100,6 +100,7 @@ export const CHECKOUT_ERRORS = [
   "seller_session_required",
   "server_unavailable",
   "shop_takes_no_orders",
+  "shop_takes_none_from_you",
   "sms_share_spent",
   "sms_sign_in_off",
   "staff_credentials_invalid",

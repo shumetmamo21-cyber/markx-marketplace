@@ -227,19 +227,38 @@ def _data_requests(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
 def _reports(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
     """One's own: about one's shop, about a review one wrote, or reported by oneself."""
 
-    def about(kind: ReportTarget, table: Any, own: ColumnElement[bool]) -> ColumnElement[bool]:
-        return (Report.target_type == kind) & exists().where(table.id == Report.target_id, own)
+    def about(
+        kind: ReportTarget, table: Any, own: ColumnElement[bool], *also: ReportTarget
+    ) -> ColumnElement[bool]:
+        return Report.target_type.in_((kind, *also)) & exists().where(
+            table.id == Report.target_id, own
+        )
 
     shop = func.coalesce(Product.owner_seller_id, Product.proposed_by_seller_id)
     own = or_(
         Report.reporter_user_id == user_id,
         about(ReportTarget.OFFER, Offer, _mine(user_id, Offer.seller_id)),
         about(ReportTarget.STORE, Store, _mine(user_id, Store.seller_id)),
-        about(ReportTarget.REVIEW, Review, _mine(user_id, Review.seller_id, Review.buyer_user_id)),
+        about(
+            ReportTarget.REVIEW,
+            Review,
+            _mine(user_id, Review.seller_id, Review.buyer_user_id),
+            ReportTarget.REVIEW_WRITER,
+        ),
+        # Of a buyer: about an order, of one's shop or one's own (D-216).
+        about(
+            ReportTarget.BUYER,
+            SellerOrder,
+            or_(
+                _mine(user_id, SellerOrder.seller_id),
+                exists().where(Order.id == SellerOrder.order_id, Order.buyer_user_id == user_id),
+            ),
+        ),
         about(
             ReportTarget.QUESTION,
             ProductQuestion,
             _mine(user_id, ProductQuestion.seller_id, ProductQuestion.asker_user_id),
+            ReportTarget.QUESTION_WRITER,
         ),
         about(ReportTarget.PRODUCT, Product, _mine(user_id, shop)),
     )

@@ -26,6 +26,7 @@ from markx.core.money import Money
 from markx.orders import crowd, limits, number, service
 from markx.orders.limits import Language
 from markx.orders.models import Cart, CartItem, Order
+from markx.saying_no import refusals
 
 
 def _of_browser(here: bytes | None, cart: Cart | None) -> Any:
@@ -42,17 +43,50 @@ def _of_browser(here: bytes | None, cart: Cart | None) -> Any:
 
 
 def _lines(
-    db: Session, cart: Cart | None, offer_id: uuid.UUID | None, quantity: int
+    db: Session, cart: Cart | None, offer_id: uuid.UUID | None, quantity: int, who: refusals.Buyer
 ) -> list[service.Line]:
     """The goods in the cart; or, on the page of a product, so many of that one and nothing else."""
     if offer_id is None:
-        return service.load_lines(db, cart.id) if cart is not None else []
-    line = service.line_of(db, CartItem(offer_id=offer_id, quantity=quantity))
+        return service.load_lines(db, cart.id, who=who) if cart is not None else []
+    line = service.line_of(db, CartItem(offer_id=offer_id, quantity=quantity), who)
     # Only what its page offers: nothing is told of one that is paused or gone.
     gone = ("offer_not_available", "seller_not_available", "product_not_available")
     if line is None or service.line_problem(line, service._min_level(db)) in gone:
         raise NotFound("offer_not_found", "That offer was not found.")
     return [line]
+
+
+def _of_a_shop(
+    db: Session,
+    lines: list[service.Line],
+    language: Language,
+    *,
+    confirmed: bool,
+    proved: str | None,
+) -> tuple[list[str], bool] | None:
+    """What a shop says to this buyer, and whether confirming the own number is the way out. `proved`: the
+    number that was confirmed in this browser. That a shop takes nothing from it is said, and stops nobody:
+    it may be somebody else who sits here now (D-216)."""
+    groups = service.group_by_seller(lines)
+    for group in groups:
+        if group[0].refuses_buyer:
+            return refusals.refusal_words(
+                group[0].store.name, language, rest=len(groups) > 1
+            ), False
+    if proved is not None:
+        this = refusals.Buyer(numbers=frozenset([number.number_ref(proved)]))
+        no = refusals.who_refuse(db, this, {group[0].seller.id for group in groups})
+        for group in groups:
+            if group[0].seller.id in no:
+                return refusals.refused_number_words(
+                    group[0].store.name, number.ending(proved), language
+                ), False
+    for group in groups:
+        total = sum((line.total for line in group), Money.zero()).amount
+        if not confirmed and refusals.wants_a_number(group[0].seller, total):
+            least = group[0].seller.confirmed_number_from_santim or 0
+            return refusals.number_words(group[0].store.name, least, language), True
+    return None
 
 
 def room_of(
@@ -67,7 +101,7 @@ def room_of(
     confirmed = (user is not None and user.phone is not None) or proved is not None
     room = limits.room(db, new=new, known=known, confirmed=confirmed)
 
-    lines = _lines(db, cart, offer_id, quantity)
+    lines = _lines(db, cart, offer_id, quantity, refusals.buyer(db, user, here=None, now=now))
     words: list[str] = []
     here_too = number.available()
     total = sum((line.total for line in lines), Money.zero()).amount
@@ -99,6 +133,16 @@ def room_of(
             words = crowd.browser_full(most, guest=False, language=language).details["words"]
     elif lines and total >= room.at_most:
         words = limits.at_most_words(room.at_most, language)
+    # A shop that says no, or wants a confirmed number, comes before every limit of MarkX (D-216).
+    asks = bool(words) and here_too and room.confirmed_at_most is not None
+    its = number.confirmed_here(db, here, now)
+    shop = _of_a_shop(
+        db, lines, language, confirmed=confirmed or its is not None,
+        # The own number of an account says who it is, and no other one does.
+        proved=its if user is None or user.phone is None else None,
+    )  # fmt: skip
+    if shop is not None:
+        words, asks = shop
     return {
         "confirmed_ending": number.ending(proved) if proved is not None else None,
         "pieces_of_product": room.of_product,
@@ -106,11 +150,10 @@ def room_of(
         "at_most_santim": room.at_most,
         "open_orders_at_most": room.open_orders,
         "words": words,
-        "confirm": limits.steps(None, language)
-        if words and here_too and room.confirmed_at_most is not None
-        else None,
+        "confirm": limits.steps(None, language) if asks else None,
         # Once it is confirmed: which number has to stand in the order.
+        # Not to somebody from whom the shop takes nothing: no number helps there (D-216).
         "confirmed": limits.STEPS["confirmed_before"][language].format(ending=number.ending(proved))
-        if proved is not None
+        if proved is not None and (shop is None or shop[1])
         else None,
     }

@@ -27,6 +27,7 @@ Base = Literal[
     "in_tg",
     "shell",
     "google",
+    "hides",
 ]
 
 

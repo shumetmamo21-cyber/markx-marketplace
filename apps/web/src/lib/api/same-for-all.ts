@@ -24,7 +24,8 @@ export function rememberingFetch(ask: (request: Request) => Promise<Response>, s
 
   return async (request: Request): Promise<Response> => {
     const { pathname, search } = new URL(request.url);
-    if (seconds <= 0 || request.method !== "GET" || !SAME_FOR_ALL.has(pathname)) return ask(request);
+    // Whoever has hidden a shop sees other products than everybody (D-216).
+    if (seconds <= 0 || request.method !== "GET" || !SAME_FOR_ALL.has(pathname) || request.headers.has("x-markx-own")) return ask(request);
     // Inside Telegram and in the app nothing digital is shown (D-204).
     const question = `${pathname}${search} ${request.headers.has("x-markx-shell")}`;
     let one = kept.get(question);

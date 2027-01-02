@@ -41,6 +41,8 @@ from markx.notifications.question_texts import ANSWERED, ASKED, WAITS
 from markx.offers import reminders
 from markx.offers.models import Offer, OfferStatus
 from markx.questions.models import ProductQuestion
+from markx.saying_no import hidden, refusals
+from markx.saying_no import service as saying_no
 from markx.sellers import opening
 from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
 from markx.trust import conflict
@@ -95,6 +97,9 @@ def standing(db: Session, product: Product, *, limit: int) -> list[dict[str, Any
             ProductQuestion.taken_down_at.is_(None),
             ProductQuestion.only_for_me.is_(False),
             Seller.status == SellerStatus.ACTIVE,
+            hidden.not_hidden(db, Seller.id),
+            hidden.readable(db, ProductQuestion.asker_user_id),
+            ProductQuestion.id.not_in(hidden.seen(db).questions),
         )
         .order_by(ProductQuestion.answered_at.desc(), ProductQuestion.id.desc())
         .limit(limit)
@@ -200,6 +205,13 @@ def ask(
         )
     ):
         raise PermissionDenied("own_store_question", "You cannot ask a shop you work for.")
+    from markx.orders import number  # it reads questions, through the bot
+
+    who = refusals.Buyer(user.id, frozenset([number.number_ref(user.phone)] if user.phone else []))
+    if refusals.who_refuse(db, who, {seller.id}):
+        raise PermissionDenied(
+            "shop_takes_no_questions_from_you", "This shop takes no questions from you."
+        )
     body = checked(db, words, "question")
     now = _now()
     _refuse_too_many(db, user, product, seller, now)
@@ -597,6 +609,8 @@ def forget_askers(db: Session, now: datetime) -> int:
         ids = [row.id for row in old[start : start + 500]]
         askers = {row.asker_user_id for row in old[start : start + 500]}
         named = [str(one) for one in ids]
+        saying_no.keep_hidden_without_a_name(db, ids)
+        saying_no.forget_who_asked(db, ids)
         for values in (
             delete(Notification).where(
                 Notification.user_id.in_(askers),
@@ -615,6 +629,7 @@ def forget_askers(db: Session, now: datetime) -> int:
                 Report.reporter_user_id.in_(askers),
             )
             .values(reporter_user_id=None),
+            # Last: what somebody has hidden stays hidden (D-216).
             update(ProductQuestion).where(ProductQuestion.id.in_(ids)).values(asker_user_id=None),
         ):
             db.execute(values.execution_options(synchronize_session=False))

@@ -6,6 +6,7 @@ review of pull request #27).
 * The owner is told of a new sign-in (D-130): when the browser has not signed
   in to the account before, or somebody is signed in to it elsewhere too.
   Never of the sign-in that made the account.
+* What this browser had hidden without an account is the account's from now on (D-216).
 * A staff recovery request waiting for the account is cancelled: the owner
   is here and needs no code (D2, `recovery_codes`).
 
@@ -71,3 +72,7 @@ def after_sign_in(
         security.tell(db, user, security.NEW_SIGN_IN)
     remember_browser(db, user, browser_token, now)
     recovery_codes.cancel_on_sign_in(db, user.id, now, actor)
+    if browser_token is not None:
+        from markx.saying_no import service as saying_no  # it reads orders, which read accounts
+
+        saying_no.into_the_account(db, user.id, browser_token)

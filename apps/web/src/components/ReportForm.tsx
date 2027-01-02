@@ -15,14 +15,16 @@ const REASONS: Reason[] = ["counterfeit", "prohibited", "wrong_information", "of
 
 type Props = {
   /** A product, listing or review by its id; a shop by its link name. */
-  target: { type: Exclude<Target, "store">; id: string } | { type: "store"; slug: string };
+  target: { type: "product" | "offer" | "review" | "question"; id: string } | { type: "store"; slug: string };
+  /** Of a review or a question: whoever wrote it may be reported too (D-216). */
+  writer?: Extract<Target, "review_writer" | "question_writer">;
   t: Pick<Messages, "report"> & ErrorTexts & { reasons: Messages["labels"]["reportReason"] };
 };
 
 // A report link on every listing, shop and review (blueprint C-30, D-067).
 // Anyone may send one, signed in or not; the API limits how many, refuses a
 // second open report from the same person, and decides what is visible.
-export function ReportForm({ target, t }: Props) {
+export function ReportForm({ target, writer, t }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
   const title = t.report[target.type];
@@ -41,7 +43,7 @@ export function ReportForm({ target, t }: Props) {
           setMessage(null);
           const { error } = await browserApi.POST("/api/v1/reports", {
             body: {
-              target_type: target.type,
+              target_type: writer && form.get("what") === "person" ? writer : target.type,
               ...(target.type === "store" ? { store_slug: target.slug } : { target_id: target.id }),
               reason: String(form.get("reason")) as Reason,
               note: note || null,
@@ -51,6 +53,13 @@ export function ReportForm({ target, t }: Props) {
           setMessage(error ? { ok: false, text: apiErrorText(t, errorCode(error)), code: errorCode(error) } : { ok: true, text: t.report.thanks, code: "" });
         }}
       >
+        {writer ? (
+          <fieldset>
+            <legend className="font-semibold">{t.report.what}</legend>
+            <label className="flex min-h-12 items-center gap-3"><input type="radio" name="what" value="words" defaultChecked className="h-5 w-5 shrink-0" />{t.report.whatWords}</label>
+            <label className="flex min-h-12 items-center gap-3"><input type="radio" name="what" value="person" className="h-5 w-5 shrink-0" />{t.report.whatPerson}</label>
+          </fieldset>
+        ) : null}
         <label className="block space-y-1">
           <span className="font-semibold">{t.report.reason}</span>
           <select name="reason" className={FIELD}>

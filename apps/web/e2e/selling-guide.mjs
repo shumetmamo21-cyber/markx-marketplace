@@ -18,7 +18,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-import { accessible, BASE, caller, expect, inBothLanguages, main, nothingElseWentWrong, PHONE, SHOPS, signIn, watch } from './phone.mjs';
+import { accessible, BASE, caller, expect, inBothLanguages, main, nothingElseWentWrong, painted, PHONE, SHOPS, signIn, watch } from './phone.mjs';
 import { BRAND, BRAND_AM, messages, TELEGRAM_IS_ON } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -125,8 +125,7 @@ with session_scope() as db:
     const studio = await (await browser.newContext({ viewport: { width: 800, height: 800 } })).newPage();
     const cups = [];
     for (const colour of ['#1b6b4f', '#b4552d']) {
-      await studio.setContent(`<body style="margin:0;background:#ece7dd;display:grid;place-items:center;height:100vh"><svg width="560" height="560" viewBox="0 0 56 56"><ellipse cx="26" cy="47" rx="20" ry="4" fill="#0002"/><path d="M40 22h5a6 6 0 010 13h-6" fill="none" stroke="${colour}" stroke-width="4"/><path d="M9 15h34l-4 27a5 5 0 01-5 4H18a5 5 0 01-5-4z" fill="${colour}"/><ellipse cx="26" cy="15" rx="17" ry="4" fill="#4a2c17"/></svg></body>`);
-      cups.push({ name: 'cup.jpg', mimeType: 'image/jpeg', buffer: await studio.screenshot({ type: 'jpeg', quality: 90 }) });
+      cups.push({ name: 'cup.jpg', mimeType: 'image/jpeg', buffer: await painted(studio, `<body style="margin:0;background:#ece7dd;display:grid;place-items:center;height:100vh"><svg width="560" height="560" viewBox="0 0 56 56"><ellipse cx="26" cy="47" rx="20" ry="4" fill="#0002"/><path d="M40 22h5a6 6 0 010 13h-6" fill="none" stroke="${colour}" stroke-width="4"/><path d="M9 15h34l-4 27a5 5 0 01-5 4H18a5 5 0 01-5-4z" fill="${colour}"/><ellipse cx="26" cy="15" rx="17" ry="4" fill="#4a2c17"/></svg></body>`, { type: 'jpeg', quality: 90 }) });
     }
     // The shop asks its own prices, and staff have set none of MarkX's, as on a site that begins (D-182).
     const markxPrices = (now) => api([now], `import sys

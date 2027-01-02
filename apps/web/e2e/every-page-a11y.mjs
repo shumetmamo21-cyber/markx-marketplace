@@ -140,7 +140,7 @@ async function checkColours(page, label) {
   await sweep(visitor, 'visitor', [
     '', '/search', '/search?q=samsung', '/c/phones', `/p/${product}`, `/p/${product}/share`,
     `/s/${store}`, `/s/${store}/share`, '/cart', '/sign-in', '/checkout/guest', '/admin/sign-in', '/admin/new-authenticator', '/rider',
-    '/banned-items', '/help', '/selling', '/register', '/forgot-password', '/confirm-email', '/reset-password', '/invitation', '/keep-telegram', '/lost-order', '/delete-account', '/google', '/order-emails', '/ask',
+    '/banned-items', '/help', '/hidden', '/selling', '/register', '/forgot-password', '/confirm-email', '/reset-password', '/invitation', '/keep-telegram', '/lost-order', '/delete-account', '/google', '/order-emails', '/ask',
     // D-123: every category, with its picture.
     '/categories', '/deliver-to', '/deliver-to?q=haw',
     // D-153: the rules of MarkX, each once it is published.
@@ -175,7 +175,7 @@ async function checkColours(page, label) {
   const shopBills = (await asShop('GET', `/api/v1/seller/${sellerId}/bills`)).body.bills;
   const base = `/seller/${sellerId}`;
   await sweep(shop, 'shop', [
-    '/seller', '/seller/owed', base, `${base}/orders`, `${base}/offers`, `${base}/offers/new`, `${base}/offers/propose`,
+    '/seller', '/seller/owed', base, `${base}/orders`, `${base}/offers`, `${base}/refused`, `${base}/offers/new`, `${base}/offers/propose`,
     `${base}/offers/propose?category=phones`, `${base}/photos/${productId}`, `${base}/customers`, `${base}/reviews`, `${base}/questions`, `${base}/hours`, `${base}/delivery`,
     `${base}/performance`, `${base}/store`, `${base}/team`, `${base}/documents`, `${base}/legal`, `${base}/buyers-pay`, `${base}/payout`,
     ...(shopOrders.length ? [`${base}/orders/${shopOrders[0].id}`] : []),
@@ -204,7 +204,7 @@ async function checkColours(page, label) {
     '/admin/pictures', '/admin/pictures?product=xiaomi-redmi-13c', '/admin/reviews', '/admin/questions', '/admin/reports', '/admin/search',
     '/admin/audit', '/admin/exports', '/admin/ops', '/admin/places', '/admin/delivery', '/admin/settings', '/admin/staff', '/admin/my-sign-in',
     // D-119: the account recovery tool.
-    '/admin/accounts', '/admin/before-customers', '/admin/rules', '/admin/rules/privacy', '/admin/rules/privacy/print', '/admin/amharic', '/admin/amharic?chapter=2', '/admin/amharic/corrections', '/admin/amharic/corrections?state=taken', '/admin/data-requests', '/admin/data-requests?status=closed', '/admin/without-sale', '/admin/shops-to-call', '/admin/asked-for', '/admin/asked-for?status=to_call', '/admin/asked-for?status=answered',
+    '/admin/accounts', '/admin/shut-out', '/admin/before-customers', '/admin/rules', '/admin/rules/privacy', '/admin/rules/privacy/print', '/admin/amharic', '/admin/amharic?chapter=2', '/admin/amharic/corrections', '/admin/amharic/corrections?state=taken', '/admin/data-requests', '/admin/data-requests?status=closed', '/admin/without-sale', '/admin/shops-to-call', '/admin/asked-for', '/admin/asked-for?status=to_call', '/admin/asked-for?status=answered',
     // D-116: the shops' monthly bills and MarkX's fee.
     '/admin/bills', '/admin/bills?status=draft', '/admin/fees', ...(staffBills.length ? [`/admin/bills/${staffBills[0].id}`] : []),
     ...(staffProducts.length ? [`/admin/products/${staffProducts[0].id}`] : []),
