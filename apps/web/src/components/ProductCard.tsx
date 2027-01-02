@@ -5,6 +5,7 @@ import { around, fill, type Locale, type Messages } from "@/lib/i18n";
 import { howLong } from "@/lib/how-long";
 import { BOX, CHECK, STAR } from "@/lib/icons";
 import { sayWhen } from "@/lib/shop-hours";
+import { priced } from "@/lib/units";
 import { langOf } from "@/lib/words-lang";
 
 import { Icon } from "./Icon";
@@ -57,7 +58,8 @@ export function ProductCard({ card, facts, lang, t, place, zone, eager = false, 
   version?: string;
 }) {
   const santim = facts ? facts.price_santim : card.min_price_santim;
-  const price = santim === null ? null : facts?.price_from ? fill(t.card.from, { price: formatPrice(santim, lang) }) : formatPrice(santim, lang);
+  const amount = santim === null ? null : facts?.price_from ? fill(t.card.from, { price: formatPrice(santim, lang) }) : formatPrice(santim, lang);
+  const price = amount && facts ? priced(amount, facts.unit, t.units) : amount;
   const fee = facts?.door_fee_santim;
   return (
     <PageLink href={productAddress(lang, card.slug, facts?.variant_id, zone)} className="group relative flex h-full flex-col gap-1 rounded-card">

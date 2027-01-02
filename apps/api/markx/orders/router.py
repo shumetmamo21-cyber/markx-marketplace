@@ -50,8 +50,8 @@ from markx.core.paging import more
 from markx.core.schemas import Ok
 from markx.delivery import ways
 from markx.kept import service as kept
-from markx.orders import aftercare, desk, digital, number, selectors, service
-from markx.orders.models import Cart, Order
+from markx.orders import aftercare, before, desk, digital, number, selectors, service
+from markx.orders.models import MAX_QUANTITY_PER_LINE, Cart, Order
 from markx.orders.schemas import (
     AlternativeOut,
     CancelIn,
@@ -80,6 +80,7 @@ from markx.orders.schemas import (
     LostOrderWaysOut,
     NotReceivedIn,
     NumberIn,
+    NumberLinkIn,
     NumberLinkOut,
     NumberStandingOut,
     OpenProblemOut,
@@ -96,6 +97,7 @@ from markx.orders.schemas import (
     ReceivedAnswerIn,
     ReorderOut,
     ResolveProblemIn,
+    RoomOut,
     SellerCustomerOut,
     SellerOrderOut,
     WithoutSaleListOut,
@@ -414,22 +416,23 @@ def quote_guest_checkout(
         raise ValidationFailed("cart_empty", "Your cart is empty.")
     guest = service.guest_address(db, **_guest_fields(body.guest))
     quote = service.build_guest_quote(
-        db, cart, guest, deliveries=_choices(body), language="en" if lang == "en" else "am"
-    )
-    _browser(request, response, db)
+        db, cart, guest, deliveries=_choices(body), language="en" if lang == "en" else "am",
+        browser_token=_browser(request, response, db),
+    )  # fmt: skip
     return QuoteOut.model_validate(selectors.quote_out(db, quote, lang, guest=True))
 
 
 @router.post("/checkout/number", response_model=NumberLinkOut, tags=["checkout"])
 def confirm_the_number(
-    body: NumberIn, request: Request, response: Response, principal: OptionalPrincipal, db: Db
+    body: NumberLinkIn, request: Request, response: Response, principal: OptionalPrincipal, db: Db
 ) -> NumberLinkOut:
     """A link to the bot, where the person confirms the phone number of this order with Telegram's own
-    button (D-208). No account is made, found or changed."""
+    button (D-208). Without a number: the own one, before anything is typed (D-215). No account is made,
+    found or changed."""
     _refuse_staff(principal)
     made = number.start(
         db, browser_token=_browser(request, response, db), raw_phone=body.phone,
-        ip=client_ip(request),
+        ip=client_ip(request), again=body.again,
     )  # fmt: skip
     return NumberLinkOut(link=made.link, expires_at=made.expires_at)
 
@@ -437,11 +440,40 @@ def confirm_the_number(
 @router.post("/checkout/number/standing", response_model=NumberStandingOut, tags=["checkout"])
 def how_the_number_stands(body: NumberIn, request: Request, db: Db) -> NumberStandingOut:
     """For the page that waits: `waiting`, `confirmed`, `another_number` (Telegram has another one
-    than the order), or `none`. Only the browser that asked learns it."""
+    than the order), or `none`. Only the browser that asked learns it; of a number that was not typed
+    here it learns the last four digits (D-215)."""
     token = browsers.presented(cookies.read(request, "browser"))
-    return NumberStandingOut.model_validate(
-        {"state": number.standing(db, browser_token=token, raw_phone=body.phone)}
+    state = number.standing(db, browser_token=token, raw_phone=body.phone)
+    its = (
+        number.confirmed_here(db, number.browser_ref(token), datetime.now(UTC))
+        if state == "confirmed" and body.phone is None
+        else None
     )
+    return NumberStandingOut.model_validate(
+        {"state": state, "ending": number.ending(its) if its else None}
+    )
+
+
+@router.get("/checkout/room", response_model=RoomOut, tags=["checkout"])
+def what_may_be_ordered(
+    request: Request, response: Response, principal: OptionalPrincipal, db: Db,
+    offer_id: uuid.UUID | None = None,
+    quantity: Annotated[int, Query(ge=1, le=MAX_QUANTITY_PER_LINE)] = 1,
+    lang: LangQuery = "am",
+) -> RoomOut:  # fmt: skip
+    """Before anything is typed (D-215): what this person may order, and, where what stands on the page is
+    more, why, and the way to confirm the own number in Telegram. With `offer_id`: so many of that one;
+    without: what is in the cart."""
+    _refuse_staff(principal)
+    user = principal.user if principal is not None else None
+    cart = _cart(request, response, principal, db, create=False)
+    found = before.room_of(
+        db, user, cart, offer_id=offer_id, quantity=quantity,
+        browser_token=browsers.presented(cookies.read(request, "browser")),
+        language="en" if lang == "en" else "am", now=datetime.now(UTC),
+    )  # fmt: skip
+    response.headers["Cache-Control"] = "no-store"
+    return RoomOut.model_validate(found)
 
 
 @router.post("/checkout/guest", response_model=GuestOrderOut, tags=["checkout"])

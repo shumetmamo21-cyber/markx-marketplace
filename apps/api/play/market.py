@@ -28,6 +28,7 @@ from play.towns import (
     sends_of_shop,
 )
 from play.typing import in_the_form
+from play.units import SOLD_BY
 from play.world import API, World
 
 DOCUMENTS = ("owner_id", "business_licence", "tin_certificate", "shop_photo")
@@ -389,6 +390,12 @@ def bring_goods(market: Market, shops: list[Shop], every: list[Shop], products: 
             "price_santim": price + at_ % 7 * 5,  # some with cents
             "quantity": market.chance.choice((1, 2, 3, 5, 8, 12, 20)),
         }
+        if price <= 300_000 and at_ % 3 != 1 and row["category"] not in ("shoes", "clothing"):
+            # Cheap things are there in plenty, and every second of them is sold by the kilo, the metre
+            # and so on (D-215).
+            listing["quantity"] = market.chance.choice((40, 60, 90))
+            if at_ % 2:
+                listing["unit"] = SOLD_BY[at_ // 2 % len(SOLD_BY)]
         if row["category"] in ("shoes", "clothing") and at_ % 2:
             # Every second pair of shoes and every second piece of clothing comes in sizes (D-209).
             listing["sizes"] = (
@@ -493,7 +500,7 @@ def _list(market: Market, shop: Shop, listing: dict[str, Any], seed: int) -> Non
         slug=made["slug"], name=made["title"], shop=shop, price=listing["price_santim"],
         on_hand=listing.get("quantity", 0), kind="made" if days else digital or "stock",
         confirmed_at=market.world.clock.now(), methods=methods, days=days,
-        stays=bool(body["own_town_only"]),
+        stays=bool(body["own_town_only"]), unit=listing.get("unit", "piece"),
     )  # fmt: skip
     shop.goods.append(good)
     market.book.goods[good.offer_id] = good

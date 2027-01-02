@@ -6,8 +6,10 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
+from markx.catalog.units import UnitCode
 from markx.core.schemas import ApiModel
 from markx.offers.digital import LINK_MAX_CHARS
+from markx.offers.models import MOST_OF_A_LINE
 from markx.offers.service import MADE_TO_ORDER_MAX_DAYS, MAX_PRICE_SANTIM, MAX_STOCK
 from markx.sellers.opening_schemas import OpeningOut
 
@@ -23,6 +25,8 @@ WarrantyMonths = Annotated[int, Field(ge=0, le=120)]
 WarrantyNote = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
 ConditionText = Literal["new", "open_box", "refurbished", "used"]
 Threshold = Annotated[int, Field(ge=0, le=10_000)]
+# How many of a product one order may take at most, all its sizes together (D-215); null: as many as there are.
+MostPerOrder = Annotated[int, Field(ge=1, le=MOST_OF_A_LINE)]
 
 
 class OfferIn(ApiModel):
@@ -39,6 +43,7 @@ class OfferIn(ApiModel):
     # Brought to nobody in another town, whatever the shop says of its other goods (D-180).
     own_town_only: bool = False
     low_stock_threshold: Threshold = 2
+    most_per_order: MostPerOrder | None = None
 
 
 class OfferUpdateIn(ApiModel):
@@ -49,6 +54,8 @@ class OfferUpdateIn(ApiModel):
     delivers_by_partner_courier: bool | None = None
     offers_shop_collection: bool | None = None
     own_town_only: bool | None = None
+    # Null takes the limit away; left out, it stays as it is.
+    most_per_order: MostPerOrder | None = None
 
 
 class StockIn(ApiModel):
@@ -96,6 +103,9 @@ class SellerOfferOut(ApiModel):
     model_code: str | None
     condition: str
     price_santim: int
+    # What the price is for: a piece, a kilo and so on (D-215).
+    unit: UnitCode
+    most_per_order: int | None
     currency: str
     warranty_months: int
     warranty_note: str | None
@@ -168,6 +178,9 @@ class PublicOfferOut(ApiModel):
     variant_id: uuid.UUID
     condition: str
     price_santim: int
+    unit: UnitCode
+    # How many the shop gives in one order at most (D-215); null: as many as it has.
+    most_per_order: int | None
     currency: str
     warranty_months: int
     warranty_note: str | None
@@ -253,6 +266,8 @@ class PriceHistoryOut(ApiModel):
 
     product_slug: str
     variant_id: uuid.UUID | None
+    # What every price in it is for.
+    unit: UnitCode
     days: int
     from_day: date
     to_day: date
@@ -349,6 +364,7 @@ class HeldOfferOut(ApiModel):
     variant_label: str
     condition: str
     price_santim: int
+    unit: UnitCode
     status: str
     removed_by_staff_at: datetime
     reason: str | None
@@ -439,6 +455,9 @@ class ListingIn(ApiModel):
     condition: ConditionText = "new"
     handmade: bool = False
     price_santim: PriceSantim
+    # What the price is for, and what is counted: pieces, kilos and so on (D-215).
+    unit: UnitCode = "piece"
+    most_per_order: MostPerOrder | None = None
     # How many are on the shelf; 0 when made to order.
     quantity: Quantity = 0
     # Made to order: the days the shop needs to make one. Null: sold from stock.
@@ -502,6 +521,8 @@ class ListingUpdateIn(ApiModel):
     description_am: ListingDescription | None = None
     handmade: bool | None = None
     made_to_order_days: MadeToOrderDays | None = None
+    # The price is for another thing then: a cart asks its buyer, as with a new price (D-215).
+    unit: UnitCode | None = None
 
 
 class ListingPhotoOut(ApiModel):
@@ -529,6 +550,7 @@ class SellerListingOut(ApiModel):
     # Taken down by staff (D-032): the reason the shop is given.
     removed_by_staff: bool
     price_santim: int
+    unit: UnitCode
     # The lowest price, where some of its sizes cost more (D-209); null: they all cost the same.
     price_from_santim: int | None = None
     available: int
@@ -562,6 +584,7 @@ class SellerListingDetailOut(SellerListingOut):
     description_am: str
     category_id: uuid.UUID
     category_name: str
+    most_per_order: int | None
     warranty_months: int
     warranty_note: str | None
     delivers_by_seller_rider: bool
@@ -594,6 +617,7 @@ class StaffListingOut(ApiModel):
     store_slug: str
     store_name: str
     price_santim: int
+    unit: UnitCode
     made_to_order_days: int | None
     # A digital item (D-115): "file", "key" or "link".
     digital_delivery: DigitalKind | None = None

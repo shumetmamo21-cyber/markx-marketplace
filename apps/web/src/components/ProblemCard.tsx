@@ -12,7 +12,7 @@ import { ProblemSteps } from "./ProblemSteps";
 import type { Whose } from "./ReceivedForms";
 
 type Photo = components["schemas"]["ProblemPhotoOut"];
-type T = Pick<Messages, "orders" | "decision" | "problemType" | "labels" | "settle" | "apiErrors">;
+type T = Pick<Messages, "units" | "orders" | "decision" | "problemType" | "labels" | "settle" | "apiErrors">;
 
 // A problem with goods that came, as its buyer reads it (D-176), on their own page and, for a guest, on
 // the page behind the order's link: how it stands and who acts until when comes first, then what they

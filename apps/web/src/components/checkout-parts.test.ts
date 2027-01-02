@@ -16,7 +16,7 @@ import { NewAddress } from "./NewAddress";
 const t = en as unknown as Messages;
 const HAWASSA = { zone: "hawassa", area: "0190a000-0000-7000-8000-000000000001", en: "Hawassa", am: "ሐዋሳ" };
 
-const item = (variant_label: string, over: object = {}) => ({ offer_id: variant_label, product_name: "Galaxy A16", variant_label, quantity: 2, thumb_url: null, made_to_order_days: null, note: null, price_changed: false, price_seen_santim: 1_000_00, price_santim: 1_000_00, problem: null, ...over });
+const item = (variant_label: string, over: object = {}) => ({ offer_id: variant_label, product_name: "Galaxy A16", variant_label, unit: "piece", unit_seen: "piece", most_per_order: null, available: 5, quantity: 2, thumb_url: null, made_to_order_days: null, note: null, price_changed: false, price_seen_santim: 1_000_00, price_santim: 1_000_00, problem: null, ...over });
 /** The words of each item at the delivery step. */
 const lines = (...items: object[]) =>
   [...renderToStaticMarkup(createElement(CheckoutItems, { items: items as never, lang: "en", t })).matchAll(/<li [^>]*>(.*?)<\/li>/g)].map(([, line]) => line!.replace(/<svg.*?<\/svg>/g, "").replace(/<[^>]*>/g, ""));
@@ -97,6 +97,7 @@ describe("the parts of checkout", () => {
     expect(made[0]).toContain("about 10 days");
     expect(made[0]).toContain(`${en.cart.note}: Blue ribbon`);
     expect(lines(item("", { price_changed: true, price_santim: 1_200_00 }))[0]).toContain("The price changed from ETB 1,000 to ETB 1,200.");
-    expect(lines(item("", { problem: "out_of_stock" }))[0]).toContain(en.cart.problem_none_left);
+    // The checkout has room for one word of it, and leads back to the cart, which says more (D-212, D-215).
+    expect(lines(item("", { problem: "out_of_stock" }))[0]).toContain(en.cart.problem_out_of_stock);
   });
 });

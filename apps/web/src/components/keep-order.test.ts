@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
-import { orderLink } from "@/lib/guest-checkout";
+import { orderLink } from "@/lib/order-link";
 import { helpAnswers } from "@/lib/guide";
 import type { Messages } from "@/lib/i18n";
 import { KEEP_ERRORS, keepErrors } from "@/lib/page-errors";

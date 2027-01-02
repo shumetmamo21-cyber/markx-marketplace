@@ -158,6 +158,41 @@ class Acts:
                 body["note"] = f"Please for {buyer.name}"
             buyer.browser.put(f"/cart/items/{good.offer_id}", body)
 
+    def reads_what_it_may_order(self, buyer: Person, wishes: Sequence[tuple[Good, int]]) -> None:
+        """Whoever wants more than five of something: the cart says whether that is too much, and the own
+        number is confirmed in Telegram, before anything is typed (D-215)."""
+        if all(pieces <= 5 for _, pieces in wishes) and sum(pieces for _, pieces in wishes) <= 10:
+            return
+        if buyer.browser.comes_back is not None:
+            buyer.browser.get("/me")  # an account that has a confirmed number says so itself
+        room = buyer.browser.get("/checkout/room", lang="en")
+        if buyer.number_confirmed:
+            assert (room["words"], room["pieces_of_product"]) == ([], None), (buyer.name, room)
+            return
+        if room["pieces_of_product"] is None:
+            # An account that MarkX knows by an order that it took (D-183).
+            assert any(one.buyer is buyer for one in self.book.orders), (buyer.name, room)
+            assert room["words"] == [], (buyer.name, room)
+            return
+        assert room["pieces_of_product"] == 5, (buyer.name, room)
+        assert room["confirm"], (buyer.name, room)
+        link = buyer.browser.post("/checkout/number", {})["link"]
+        mine = buyer.telegram
+        buyer.telegram = mine or 7_000_000 + int(buyer.phone[-5:])
+        buyer.says(text=f"/start {link.partition('start=')[2]}")
+        buyer.says(
+            contact={
+                "phone_number": buyer.phone,
+                "first_name": "Someone",
+                "user_id": buyer.telegram,
+            }
+        )
+        buyer.telegram = mine
+        stands = buyer.browser.post("/checkout/number/standing", {})
+        assert stands == {"state": "confirmed", "ending": buyer.phone[-4:]}, stands
+        room = buyer.browser.get("/checkout/room", lang="en")
+        assert (room["words"], room["pieces_of_product"]) == ([], None), (buyer.name, room)
+
     def _choices(self, ways: dict[str, str]) -> list[dict[str, str]]:
         return [{"store_slug": slug, "method": method} for slug, method in sorted(ways.items())]
 
@@ -171,6 +206,7 @@ class Acts:
         ways = dict.fromkeys(slugs, methods) if isinstance(methods, str) else methods
         if cart:
             self.fills_cart(buyer, wishes)
+            self.reads_what_it_may_order(buyer, wishes)
         digital = "digital" in ways.values()
         place: dict[str, Any] = {} if digital else {"address_id": self.market.addresses[buyer.name]}
         if says_no_place(buyer, ways):
@@ -212,7 +248,7 @@ class Acts:
             lines = []
             for item in seen["items"]:
                 good, pieces = by_offer.pop(item["offer_id"])
-                assert item["quantity"] == pieces, item
+                assert (item["quantity"], item["unit"]) == (pieces, good.unit), item
                 lines.append(Line(good, pieces, good.price, item.get("buyer_note"), item["id"]))
             shop = lines[0].good.shop
             assert seen["store_slug"] == shop.slug
@@ -266,6 +302,7 @@ class Acts:
     ) -> Order:  # fmt: skip
         """Without an account: the place is typed, and the order's link is all there is."""
         self.fills_cart(guest, wishes)
+        self.reads_what_it_may_order(guest, wishes)
         ways = {good.shop.slug: method for good, _ in wishes}
         details = place_of(self.market, guest)
         if says_no_place(guest, ways):

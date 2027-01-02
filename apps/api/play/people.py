@@ -156,6 +156,8 @@ class Person:
     email_works: bool = False
     telegram_works: bool = False
     user_id: str = ""
+    # Telegram gave the number to the account: by signing in with it, and not by connecting it (D-101).
+    number_confirmed: bool = False
     read_there: int = field(default=0, repr=False)
 
     def __post_init__(self) -> None:
@@ -241,6 +243,7 @@ class Person:
             state = self.browser.post("/auth/telegram/sign-in/create")
         assert state["state"] == "signed_in", state
         self.user_id, self.telegram_works = state["me"]["id"], True
+        self.number_confirmed = True
         if is_new:
             self.browser.patch("/me", {"language": self.language, "name": self.name})
 

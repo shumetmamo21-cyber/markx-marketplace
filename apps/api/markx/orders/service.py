@@ -45,7 +45,7 @@ from markx.audit import service as audit
 from markx.audit.service import Actor
 from markx.billing import founding
 from markx.catalog import selectors as catalog_selectors
-from markx.catalog import visibility
+from markx.catalog import units, visibility
 from markx.catalog.models import Product, ProductVariant
 from markx.core import ratelimit, settings_store, shell
 from markx.core.botcheck import GUEST_CHECKOUT_ACTION, get_bot_check
@@ -215,6 +215,7 @@ def merge_anonymous_cart(db: Session, user_id: uuid.UUID, token: str) -> None:
         if mine is not None:
             mine.quantity = max(mine.quantity, item.quantity)
             mine.price_seen_santim = item.price_seen_santim
+            mine.unit_seen = item.unit_seen
             mine.note = item.note or mine.note
         elif len(existing) < MAX_CART_LINES:
             moved = CartItem(
@@ -222,6 +223,7 @@ def merge_anonymous_cart(db: Session, user_id: uuid.UUID, token: str) -> None:
                 offer_id=item.offer_id,
                 quantity=item.quantity,
                 price_seen_santim=item.price_seen_santim,
+                unit_seen=item.unit_seen,
                 note=item.note,
             )
             db.add(moved)
@@ -232,19 +234,20 @@ def merge_anonymous_cart(db: Session, user_id: uuid.UUID, token: str) -> None:
 
 def cart_item_count(db: Session, user_id: uuid.UUID | None, token: str | None) -> int:
     """How many items the caller's cart holds, for the page header (D-123):
-    the quantities added up. It only reads. For someone who filled a cart as
+    the quantities added up, and one for what is sold by the kilo and the like
+    (`units.things`, D-215). It only reads. For someone who filled a cart as
     a visitor and then signed in, it is the number their cart will have once
     it is opened and the visitor's lines have moved into it, by the same
     rules (`merge_anonymous_cart`)."""
 
     def lines(owner: ColumnElement[bool]) -> list[tuple[uuid.UUID, int]]:
         rows = db.execute(
-            select(CartItem.offer_id, CartItem.quantity)
+            select(CartItem.offer_id, CartItem.quantity, CartItem.unit_seen)
             .join(Cart, Cart.id == CartItem.cart_id)
             .where(owner)
             .order_by(CartItem.created_at)
         ).all()
-        return [(offer_id, quantity) for offer_id, quantity in rows]
+        return [(offer_id, units.things([(many, unit)])) for offer_id, many, unit in rows]
 
     held = dict(lines(Cart.user_id == user_id)) if user_id is not None else {}
     if token:
@@ -295,6 +298,8 @@ def set_cart_item(
     an answer that got lost, neither doubles nor lowers it.
     PROVISIONAL (P-123-6).
 
+    More than there are, or than the shop gives in one order, lies in the cart, and the cart says so (D-215).
+
     `note` is the buyer's words for an item made to order (D-114): what they
     want made (size, colour, text). Left out (`...`), a line already in the
     cart keeps its note; None or blank removes it. A note goes only with an
@@ -302,7 +307,12 @@ def set_cart_item(
     _check_quantity(quantity)
     cleaned = None if note is ... else _clean_note(note)
     row = db.execute(
-        select(Offer.price_santim, Offer.made_to_order_days, Offer.digital_delivery)
+        select(
+            Offer.price_santim,
+            Offer.made_to_order_days,
+            Offer.digital_delivery,
+            Product.unit,
+        )
         .join(Seller, Seller.id == Offer.seller_id)
         .join(ProductVariant, ProductVariant.id == Offer.variant_id)
         .join(Product, Product.id == ProductVariant.product_id)
@@ -319,7 +329,7 @@ def set_cart_item(
     if row is None:
         # An offer buyers cannot see looks exactly like one that does not exist.
         raise NotFound("offer_not_found", "That offer was not found.")
-    price, made_to_order_days, digital_delivery = row
+    price, made_to_order_days, digital_delivery, unit = row
     if digital_delivery is not None:
         refuse_digital_here()
     if cleaned is not None and made_to_order_days is None:
@@ -348,6 +358,7 @@ def set_cart_item(
     changes: dict[str, Any] = {
         "quantity": func.greatest(CartItem.quantity, quantity) if keep_larger else quantity,
         "price_seen_santim": price,
+        "unit_seen": unit,
     }
     if note is not ...:
         changes["note"] = cleaned
@@ -359,6 +370,7 @@ def set_cart_item(
             offer_id=offer_id,
             quantity=quantity,
             price_seen_santim=price,
+            unit_seen=unit,
             note=cleaned,
         )
         .on_conflict_do_update(index_elements=[CartItem.cart_id, CartItem.offer_id], set_=changes)
@@ -416,13 +428,15 @@ def accept_cart_changes(db: Session, cart: Cart) -> int:
     Returns how many lines had a new price."""
     changed = 0
     rows = db.execute(
-        select(CartItem, Offer.price_santim)
+        select(CartItem, Offer.price_santim, Product.unit)
         .join(Offer, Offer.id == CartItem.offer_id)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+        .join(Product, Product.id == ProductVariant.product_id)
         .where(CartItem.cart_id == cart.id)
     ).all()
-    for item, price in rows:
-        if item.price_seen_santim != price:
-            item.price_seen_santim = price
+    for item, price, unit in rows:
+        if item.price_seen_santim != price or item.unit_seen != unit:
+            item.price_seen_santim, item.unit_seen = price, unit
             changed += 1
     db.flush()
     return changed
@@ -469,6 +483,16 @@ def reorder(
         select(CartItem.offer_id, CartItem.quantity).where(CartItem.cart_id == cart.id)
     ):
         in_cart[row.offer_id] = row.quantity
+    # So many the shop gives in one order now (D-215).
+    most = {
+        offer_id: limit
+        for offer_id, limit in db.execute(
+            select(Offer.id, Offer.most_per_order).where(
+                Offer.id.in_(list(wanted)), Offer.most_per_order.is_not(None)
+            )
+        )
+        if limit is not None
+    }
     other = "en" if language == "am" else "am"
     added: list[dict[str, Any]] = []
     missing: list[dict[str, Any]] = []
@@ -489,7 +513,8 @@ def reorder(
         made_to_order = db.scalar(select(Offer.made_to_order_days).where(Offer.id == offer_id))
         try:
             set_cart_item(
-                db, cart, offer_id, max(quantity, in_cart.get(offer_id, 0)),
+                db, cart, offer_id,
+                min(max(quantity, in_cart.get(offer_id, 0)), most.get(offer_id, MAX_QUANTITY_PER_LINE)),
                 note=note if made_to_order is not None else None,
             )  # fmt: skip
         except (NotFound, Conflict) as refused:
@@ -509,15 +534,17 @@ def reorder(
             })  # fmt: skip
             continue
         line = db.execute(
-            select(CartItem.quantity, CartItem.price_seen_santim).where(
+            select(CartItem.quantity, CartItem.price_seen_santim, CartItem.unit_seen).where(
                 CartItem.cart_id == cart.id, CartItem.offer_id == offer_id
             )
         ).one()
         added.append({
             **words,
             "quantity": line.quantity,
+            "unit": line.unit_seen,
             "unit_price_santim": line.price_seen_santim,
             "paid_unit_price_santim": item.unit_price_santim,
+            "paid_unit": item.unit,
         })  # fmt: skip
     return {"order_id": order.id, "order_code": order.code, "added": added, "missing": missing}
 
@@ -556,6 +583,15 @@ class Line:
     def total(self) -> Money:
         return self.price * self.item.quantity
 
+    @property
+    def costs_otherwise(self) -> bool:
+        """Since the buyer looked last the price is another one, or what it is for (D-215): 900 birr for a
+        kilo are not 900 birr for a piece."""
+        return (
+            self.item.price_seen_santim != self.offer.price_santim
+            or self.item.unit_seen != self.product.unit
+        )
+
 
 def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[Line]:
     """The cart's lines in ascending offer id order.
@@ -563,9 +599,24 @@ def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[L
     With `lock`, the sellers and then the offers are locked first, each in id
     order, so prices and statuses cannot change under an order being placed.
     """
-    items = list(
-        db.scalars(select(CartItem).where(CartItem.cart_id == cart_id).order_by(CartItem.offer_id))
+    return _read_lines(
+        db,
+        list(
+            db.scalars(
+                select(CartItem).where(CartItem.cart_id == cart_id).order_by(CartItem.offer_id)
+            )
+        ),
+        lock=lock,
     )
+
+
+def line_of(db: Session, item: CartItem) -> Line | None:
+    """One line as it would stand in a cart, of something that is in none yet (D-215)."""
+    found = _read_lines(db, [item]) if db.get(Offer, item.offer_id) is not None else []
+    return found[0] if found else None
+
+
+def _read_lines(db: Session, items: Sequence[CartItem], *, lock: bool = False) -> list[Line]:
     if not items:
         return []
     offer_ids = [item.offer_id for item in items]
@@ -869,13 +920,16 @@ def build_guest_quote(
     deliveries: Mapping[str, str],
     lock: bool = False,
     language: limits.Language = "en",
+    browser_token: str | None = None,
+    now: datetime | None = None,
 ) -> Quote:
     """The guest's review step (C-07, D-108): priced exactly as a signed-in
     buyer's, for the address the guest typed. Refused at once when guest
     checkout is off, when a shop's part would be collected rather than
     delivered to the door (unless operations allow it), and when the total
     is above a guest's largest pay-at-the-door order (AD-13), so the guest
-    learns it before placing the order; placing checks everything again."""
+    learns it before placing the order; placing checks everything again.
+    `browser_token`: whether this browser has confirmed the number that was typed (D-215)."""
     _refuse_while_guest_checkout_is_off(db)
     _refuse_digital_for_guest(db, cart)
     quote = _quote(db, cart, guest, deliveries=deliveries, lock=lock)
@@ -892,7 +946,12 @@ def build_guest_quote(
                 "shop.",
                 details={"store_slugs": collected},
             )
-    _refuse_above_new_buyer_value(db, quote, who=limits.Who(guest=True), language=language)
+    here = number.browser_ref(browser_token)
+    confirmed = number.is_confirmed(db, here, guest.phone, now or _now())
+    _refuse_above_new_buyer_value(
+        quote, limits.room(db, new=True, known=False, confirmed=confirmed),
+        who=limits.Who(guest=True, confirmed=confirmed), language=language, phone=guest.phone,
+    )  # fmt: skip
     return quote
 
 
@@ -955,6 +1014,7 @@ def _quote(
             "Say what you want made for each item made to order.",
             details={"offer_ids": without_note},
         )
+    _refuse_more_than_the_shop_gives(lines)
 
     # Read once the sellers are held: a shop that changes its price waits (`delivery.shops.say`).
     shops = {line.seller.id for line in lines}
@@ -1011,7 +1071,7 @@ def _quote(
             "price_santim": line.offer.price_santim,
         }
         for line in lines
-        if line.item.price_seen_santim != line.offer.price_santim
+        if line.costs_otherwise
     ]
     return Quote(
         address, area, place, groups, items_total, delivery_total, price_changes, is_digital
@@ -1288,6 +1348,11 @@ def _say_that_it_came_to_nothing(
     )
 
 
+def open_orders_of(db: Session, whose: Any, *, now: datetime) -> int:
+    """The same of anybody, for what a page says before anything is typed (`before`)."""
+    return _open_orders(db, whose, now=now)
+
+
 def open_order_count(db: Session, user_id: uuid.UUID, *, now: datetime | None = None) -> int:
     """How many of this buyer's orders still have a part that they wait for: one that was handed
     over takes no place any more (D-183, PROVISIONAL P-183-1).
@@ -1435,15 +1500,23 @@ def _refuse_during_guest_cancellation_cooldown(db: Session, whose: Any, now: dat
         )
 
 
-def _refuse_above_unconfirmed_limits(db: Session, user: User, quote: Quote) -> None:
-    _refuse_above_unconfirmed_for(db, Order.buyer_user_id == user.id, quote)
+# Since the founder's decision of 2 January 2027 (D-215) the first of the two holds only for people whose
+# phone number nobody has confirmed: whoever has confirmed it orders as many as the shop has.
 
 
-def _refuse_above_unconfirmed_for(db: Session, whose: Any, quote: Quote) -> None:
-    """The per-offer and per-shop unit limits (H2, D-099) for any one buyer:
-    an account, a guest's phone number (D-108), or a browser (D-208)."""
-    per_offer = settings_store.get_int(db, "orders.max_unconfirmed_units_per_offer")
-    per_seller = settings_store.get_int(db, "orders.max_unconfirmed_units_per_seller")
+@dataclass(frozen=True, slots=True)
+class TooMany:
+    """More pieces than somebody may order whose number nobody has confirmed: of one product, or of one shop."""
+
+    of_shop: bool
+    limit: int
+    offer_id: uuid.UUID
+    store_slug: str
+
+
+def waiting_pieces(db: Session, whose: Any) -> tuple[dict[uuid.UUID, int], dict[uuid.UUID, int]]:
+    """How many pieces wait for a shop's answer in the orders of one buyer: of each product, all its sizes
+    together, and of each shop."""
     waiting = db.execute(
         select(family.LINE, SellerOrder.seller_id, func.sum(OrderItem.quantity))
         .join(SellerOrder, SellerOrder.id == OrderItem.seller_order_id)
@@ -1455,28 +1528,81 @@ def _refuse_above_unconfirmed_for(db: Session, whose: Any, quote: Quote) -> None
     ).all()
     by_offer: dict[uuid.UUID, int] = {}
     by_seller: dict[uuid.UUID, int] = {}
-    for offer_id, seller_id, units in waiting:
-        by_offer[offer_id] = by_offer.get(offer_id, 0) + int(units)
-        by_seller[seller_id] = by_seller.get(seller_id, 0) + int(units)
-    for group in quote.groups:
+    for offer_id, seller_id, pieces in waiting:
+        by_offer[offer_id] = by_offer.get(offer_id, 0) + int(pieces)
+        by_seller[seller_id] = by_seller.get(seller_id, 0) + int(pieces)
+    return by_offer, by_seller
+
+
+def above_the_pieces(
+    db: Session, whose: Any, room: limits.Room, lines: Sequence[Line]
+) -> TooMany | None:
+    """The per-offer and per-shop unit limits (H2, D-099) for any one buyer: an account, a guest's phone
+    number (D-108), or a browser (D-208)."""
+    if room.of_product is None or room.of_shop is None:
+        return None
+    by_offer, by_seller = waiting_pieces(db, whose)
+    for group in group_by_seller(lines):
+        seller, store = group[0].seller, group[0].store
         wanted: dict[uuid.UUID, int] = {}
-        for line in group.lines:
+        for line in group:
             wanted[line.counts_as] = wanted.get(line.counts_as, 0) + line.item.quantity
-            if by_offer.get(line.counts_as, 0) + wanted[line.counts_as] > per_offer:
-                raise Conflict(
-                    "unconfirmed_offer_limit",
-                    f"You have ordered as many of this item as {BRAND} allows before the shop "
-                    "answers. Wait for the shop to confirm, then order more.",
-                    details={"offer_id": str(line.offer.id), "limit": per_offer},
-                )
-        units = sum(line.item.quantity for line in group.lines)
-        if by_seller.get(group.seller.id, 0) + units > per_seller:
-            raise Conflict(
-                "unconfirmed_store_limit",
-                f"You have ordered as many items from this shop as {BRAND} allows before it "
-                "answers. Wait for the shop to confirm, then order more.",
-                details={"store_slug": group.store.slug, "limit": per_seller},
-            )
+            if by_offer.get(line.counts_as, 0) + wanted[line.counts_as] > room.of_product:
+                return TooMany(False, room.of_product, line.offer.id, store.slug)
+        if by_seller.get(seller.id, 0) + sum(wanted.values()) > room.of_shop:
+            return TooMany(True, room.of_shop, group[0].offer.id, store.slug)
+    return None
+
+
+def _refuse_above_unconfirmed_for(
+    db: Session, whose: Any, quote: Quote, room: limits.Room, *, phone: str | None,
+    language: limits.Language,
+) -> None:  # fmt: skip
+    found = above_the_pieces(db, whose, room, quote.lines)
+    if found is None:
+        return
+    if found.of_shop:
+        raise limits.too_many_pieces(
+            "unconfirmed_store_limit",
+            "With an unconfirmed phone number you have ordered as many items from this shop as "
+            f"{BRAND} allows before it answers. Confirm your number, or wait for the shop.",
+            of_shop=True, limit=found.limit, room=room, language=language, phone=phone,
+            details={"store_slug": found.store_slug},
+        )  # fmt: skip
+    raise limits.too_many_pieces(
+        "unconfirmed_offer_limit",
+        f"With an unconfirmed phone number you have ordered as many of this item as {BRAND} allows "
+        "before the shop answers. Confirm your number, or wait for the shop.",
+        of_shop=False, limit=found.limit, room=room, language=language, phone=phone,
+        details={"offer_id": str(found.offer_id)},
+    )  # fmt: skip
+
+
+def _refuse_more_than_the_shop_gives(lines: Sequence[Line]) -> None:
+    """A shop may say how many of a product one order takes at most (D-215), all its sizes together."""
+    beyond = beyond_the_most(lines)
+    for found in [line for line in lines if line.offer.id in beyond]:
+        raise Conflict(
+            "most_per_order",
+            "The shop gives only so many of this product in one order.",
+            details={
+                "offer_id": str(found.offer.id), "limit": found.offer.most_per_order,
+                "unit": found.product.unit,
+            },
+        )  # fmt: skip
+
+
+def beyond_the_most(lines: Sequence[Line]) -> set[uuid.UUID]:
+    """The offers of products of which the order would take more than their shop gives in one (D-215)."""
+    wanted: dict[uuid.UUID, int] = {}
+    for line in lines:
+        wanted[line.counts_as] = wanted.get(line.counts_as, 0) + line.item.quantity
+    return {
+        line.offer.id
+        for line in lines
+        if line.offer.most_per_order is not None
+        and wanted[line.counts_as] > line.offer.most_per_order
+    }
 
 
 # -- what one browser, and a whole address, may have open (D-208) ---------------------------
@@ -1512,7 +1638,11 @@ def _hold_unproved(
     address. A number that Telegram confirmed waits for nobody at its address."""
     network = guest_network_hash(ip) if guest else unconfirmed_network_hash(ip)
     browser = number.browser_ref(browser_token)
-    proved = phone if phone and number.is_confirmed(db, browser, phone, now) else None
+    if phone is None:
+        # A digital order has no number on it: one that Telegram gave this browser will do (D-215).
+        proved = number.confirmed_here(db, browser, now)
+    else:
+        proved = phone if number.is_confirmed(db, browser, phone, now) else None
     held = _Unproved(guest, browser, cart, network, proved, phone, language)
     if browser is not None:
         _lock_guest(db, "browser", browser.hex())
@@ -1536,7 +1666,7 @@ def _hold_unproved(
 
 
 def _refuse_above_browser_and_address(
-    db: Session, who: _Unproved, quote: Quote, now: datetime
+    db: Session, who: _Unproved, quote: Quote, now: datetime, room: limits.Room
 ) -> None:
     """P-208-1: what one browser may have open; P-208-2 to P-208-5: what an address may."""
     places, unproved = _takes_a_place(db, now), Order.confirmed_phone_hash.is_(None)
@@ -1546,7 +1676,6 @@ def _refuse_above_browser_and_address(
         if _open_orders(db, of_it, now=now) >= limit:
             raise crowd.number_full(limit, language=who.language)
         _refuse_during_guest_cancellation_cooldown(db, of_it, now)
-        _refuse_above_unconfirmed_for(db, of_it, quote)
         return
     of_browser = [
         *([Order.browser_hash == who.browser] if who.browser is not None else []),
@@ -1558,7 +1687,7 @@ def _refuse_above_browser_and_address(
         if _open_orders(db, here, now=now) >= limit:
             raise crowd.browser_full(limit, guest=who.guest, language=who.language, phone=who.phone)
         _refuse_during_guest_cancellation_cooldown(db, here, now)
-        _refuse_above_unconfirmed_for(db, here, quote)
+        _refuse_above_unconfirmed_for(db, here, quote, room, phone=who.phone, language=who.language)
 
     def refuse(kind: str, limit: int, again_at: datetime | None) -> None:
         if again_at is not None:
@@ -1704,25 +1833,34 @@ def limited_as_new(db: Session, user: User, now: datetime) -> bool:
 
 
 def _refuse_above_new_buyer_value(
-    db: Session, quote: Quote, *, who: limits.Who, language: limits.Language
+    quote: Quote,
+    room: limits.Room,
+    *,
+    who: limits.Who,
+    language: limits.Language,
+    phone: str | None,
 ) -> None:
-    limit = settings_store.get_int(db, "risk.new_account_max_order_value_santim")
-    if quote.grand_total.amount > limit:
-        raise limits.too_large(Money(limit), who=who, language=language)
+    # Above what holds for everybody the order is refused as everybody's (`_refuse_above_order_value`).
+    if room.at_most < room.everybody_at_most and quote.grand_total.amount > room.at_most:
+        raise limits.too_large(
+            Money(room.at_most), who=who, language=language, room=room, phone=phone,
+            total=quote.grand_total.amount,
+        )  # fmt: skip
 
 
 def _refuse_above_new_buyer_caps(
-    db: Session, quote: Quote, *, open_orders: int, who: limits.Who, language: limits.Language,
-    orders: Callable[[], list[limits.OpenOrder]],
+    quote: Quote, room: limits.Room, *, open_orders: int, who: limits.Who,
+    language: limits.Language, orders: Callable[[], list[limits.OpenOrder]], phone: str | None,
 ) -> None:  # fmt: skip
-    _refuse_above_new_buyer_value(db, quote, who=who, language=language)
-    limit = settings_store.get_int(db, "risk.new_account_max_open_orders")
-    if open_orders >= limit:
+    _refuse_above_new_buyer_value(quote, room, who=who, language=language, phone=phone)
+    # Whoever has confirmed the number has as many as everybody else (`_refuse_too_many_open_orders`).
+    if open_orders >= room.open_orders < (room.confirmed_orders or 0):
         raise limits.too_many(
             "new_buyer_too_many_open_orders",
             "As a new buyer you can have only a few open orders at a time for now. Wait until "
             "one is handed over, then order again.",
-            limit=limit, who=who, orders=orders(), language=language,
+            limit=room.open_orders, who=who, orders=orders(), language=language, room=room,
+            phone=phone,
         )  # fmt: skip
 
 
@@ -1814,9 +1952,12 @@ def place_order(
     _refuse_above_order_value(db, quote)
     new_until = limits.new_until(db, user, now)
     has_a_name = known or user.phone is not None or has_received(db, user)
+    # Telegram gave the number: to the account, or for this order (D-215).
+    confirmed = user.phone is not None or (unproved is not None and unproved.proved is not None)
+    room = limits.room(db, new=new_until is not None, known=known, confirmed=confirmed)
     who = limits.Who(
         new_until=new_until, known=has_a_name,
-        problem_open=not has_a_name and has_open_problem(db, user),
+        problem_open=not has_a_name and has_open_problem(db, user), confirmed=confirmed,
     )  # fmt: skip
 
     def still_open() -> list[limits.OpenOrder]:
@@ -1828,22 +1969,28 @@ def place_order(
         _refuse_too_many_open_orders(db, open_orders, who=who, orders=still_open, language=said_in)
     # AD-13 (D-108): a brand-new account's own, smaller limits, for the
     # days `risk.new_account_days` says (F-27); always, like a guest, for an
-    # account with no confirmed phone number (D-119).
+    # account with no confirmed phone number (D-119). Smaller still where nobody has
+    # confirmed the number (D-215).
     else:
         _refuse_above_new_buyer_caps(
-            db, quote, open_orders=open_orders, who=who, orders=still_open, language=said_in
-        )
+            quote, room, open_orders=open_orders, who=who, orders=still_open, language=said_in,
+            phone=phone,
+        )  # fmt: skip
         _refuse_too_many_open_orders(db, open_orders, who=who, orders=still_open, language=said_in)
     _refuse_during_cancellation_cooldown(db, user, now)
-    _refuse_above_unconfirmed_limits(db, user, quote)
+    _refuse_above_unconfirmed_for(
+        db, Order.buyer_user_id == user.id, quote, room, phone=phone, language=said_in
+    )
     if unproved is not None:
-        _refuse_above_browser_and_address(db, unproved, quote, now)
+        _refuse_above_browser_and_address(db, unproved, quote, now, room)
 
     order = _write_order(
         db, quote, now=now, buyer_user_id=user.id, guest=None, payment_method=payment_method,
         idempotency_key=idempotency_key, channel=channel, language=user.language,
         unproved=unproved,
-        number_confirmed=None if phone is None
+        # Something digital has no number on it, and takes any that was confirmed in this browser (D-215).
+        number_confirmed=True if unproved is not None and unproved.proved is not None
+        else None if phone is None
         else phone == user.phone or _proved(db, unproved, browser_token, phone, now),
     )  # fmt: skip
     notifications.notify(
@@ -2089,6 +2236,7 @@ def _write_order(
                     warranty_months=line.offer.warranty_months,
                     unit_price_santim=line.price.amount,
                     quantity=line.item.quantity,
+                    unit=product.unit,
                     line_total_santim=line.total.amount,
                     commission_bps=rate.bps,
                     # The rule and its cap travel with the rate (D-099).
@@ -2269,7 +2417,10 @@ def place_guest_order(
         now=now, cart=browser_hash,
     )  # fmt: skip
 
-    quote = build_guest_quote(db, cart, guest, deliveries=deliveries, lock=True, language=said_in)
+    quote = build_guest_quote(
+        db, cart, guest, deliveries=deliveries, lock=True, language=said_in,
+        browser_token=browser_token, now=now,
+    )  # fmt: skip
     _refuse_changed_quote(quote, expected_total_santim, read)
     _refuse_cash_for_transport(quote, payment_method)
     _refuse_above_order_value(db, quote)
@@ -2290,18 +2441,21 @@ def place_guest_order(
     def still_open() -> list[limits.OpenOrder]:
         return _open_ones(db, by_phone, now, browser=browser_hash)
 
-    who = limits.Who(guest=True)
+    confirmed = unproved.proved is not None
+    who = limits.Who(guest=True, confirmed=confirmed)
     # A guest always counts as a brand-new buyer (AD-13).
+    room = limits.room(db, new=True, known=False, confirmed=confirmed)
     _refuse_above_new_buyer_caps(
-        db, quote, open_orders=open_orders, who=who, orders=still_open, language=said_in
-    )
+        quote, room, open_orders=open_orders, who=who, orders=still_open, language=said_in,
+        phone=guest.phone,
+    )  # fmt: skip
     _refuse_too_many_open_orders(db, open_orders, who=who, orders=still_open, language=said_in)
     # The cancellation cool-down (D-099) counts a buyer's own cancellations.
     # A guest may cancel since F-28 (D-109), so it counts per number (PROVISIONAL P-109-1), and per
     # browser (D-208).
     _refuse_during_guest_cancellation_cooldown(db, by_phone, now)
-    _refuse_above_unconfirmed_for(db, by_phone, quote)
-    _refuse_above_browser_and_address(db, unproved, quote, now)
+    _refuse_above_unconfirmed_for(db, by_phone, quote, room, phone=guest.phone, language=said_in)
+    _refuse_above_browser_and_address(db, unproved, quote, now, room)
 
     order = _write_order(
         db, quote, now=now, buyer_user_id=None,

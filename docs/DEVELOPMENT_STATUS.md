@@ -96,7 +96,9 @@
   a shop passes its own Telegram posts on to the bot, and they become its goods once it has looked at them (D-210);
   what is wrong in a form stands at its field, and a page has the link for shop owners (D-211);
   all of it was played together, from the first visit to a shop to the founder's own evening, and what it found is repaired (D-212);
-  the checks have room again: each needs at most two thirds of the time that it may take (D-214).
+  the checks have room again: each needs at most two thirds of the time that it may take (D-214);
+  a buyer orders as many pieces as the shop has once the own number is confirmed in Telegram, which the page offers before
+  anything is typed, and a shop sells by the kilo, the metre and so on (D-215).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
@@ -212,6 +214,10 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A buyer may order what the shop has (2 January 2027, D-215)
+
+Part 2 of the founder's request of 2 January 2027. Branch `claude/vigilant-davinci-l6yr4f-part2`, from `main` after D-214. **Migration 0086** (what a product is sold by, how many one order may take, larger lines). **Nothing deployed.** Whoever has confirmed the own number orders as many as the shop has, for up to 200,000 birr while new, with three open orders at a time; for everybody else the limits stay, and the page says so with the one button before anything is typed. Shops sell by the piece, pair, pack, kilo, quintal, litre or metre, and every page, message and file says it. Details: `docs/DECISIONS.md`, D-215.
 
 ## Room in the checks (2 January 2027, D-214)
 

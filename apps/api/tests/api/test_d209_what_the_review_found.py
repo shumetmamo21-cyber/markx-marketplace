@@ -151,10 +151,11 @@ def test_the_size_that_was_agreed_on_keeps_its_name(bazaar: Bazaar, afterwards: 
     assert worn.goods()["other_label"] == "Size 42"
 
 
-def test_what_may_wait_of_one_product_counts_all_its_sizes(bazaar: Bazaar) -> None:
+def test_what_may_wait_of_one_product_counts_all_its_sizes(bazaar: Bazaar, db: DbSession) -> None:
+    """Of somebody whose number nobody has confirmed (D-215)."""
     made = shoes(bazaar, choices=[{"words": [str(n)], "quantity": 9} for n in range(36, 40)])
     its = _ids(made)
-    buyer, address = bazaar.buyer()
+    buyer, address = bazaar.unproved_buyer(db)
     add_to_cart(buyer, its["36"], 3)
     add_to_cart(buyer, its["37"], 3)
     refused = checkout(buyer, address, {"alpha": "seller_rider"})

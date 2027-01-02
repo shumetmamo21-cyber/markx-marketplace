@@ -10,6 +10,7 @@ import { goesOf } from "@/lib/goes";
 import { apiErrorText, fill, listed, type Locale, type Messages } from "@/lib/i18n";
 import type { OfferRowWords } from "@/lib/offer-words";
 import { BUTTON, BUTTON_QUIET, CARD, LINK } from "@/lib/ui";
+import { howMany, priced, unitWord } from "@/lib/units";
 import { langOf } from "@/lib/words-lang";
 
 import { BirrField } from "./BirrField";
@@ -148,12 +149,12 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
           }}
         >
           <label className="space-y-1">
-            <span className="block text-sm font-semibold">{s.price}</span>
+            <span className="block text-sm font-semibold">{priced(s.price, offer.unit, t.units)}</span>
             <BirrField name="price" words={t.apiErrors} required defaultValue={santimAsTyped(offer.price_santim)} className="min-h-12 w-36 rounded-card border border-line bg-white px-3" />
           </label>
           {counted ? (
             <label className="space-y-1">
-              <span className="block text-sm font-semibold">{s.stockInShop}</span>
+              <span className="block text-sm font-semibold">{s.stockInShop}{offer.unit === "piece" ? "" : ` (${unitWord(2, offer.unit, t.units)})`}</span>
               <input name="stock" type="number" required min={0} inputMode="numeric" defaultValue={offer.on_hand} className="min-h-12 w-24 rounded-card border border-line bg-white px-3" />
             </label>
           ) : null}
@@ -176,7 +177,7 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
       )}
       {offer.made_to_order_days || digital ? null : (
         <div className="space-y-1 text-sm" data-stock="">
-          <p>{fill(s.stockNumbers, { shop: offer.on_hand, kept: offer.reserved, free: offer.available })}</p>
+          <p>{fill(s.stockNumbers, { shop: howMany(offer.on_hand, offer.unit, t.units), kept: offer.reserved, free: offer.available })}</p>
           {offer.on_the_way ? <p className="text-slate">{fill(s.stockAway, { count: offer.on_the_way })}</p> : null}
         </div>
       )}
@@ -184,6 +185,26 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
         <details>
           <summary className="min-h-12 cursor-pointer py-3 text-sm font-semibold text-highland underline">{fill(t.sizes.several, { count: several.length })}: {listed(several.map((one) => `${one.words.join(" ")} (${one.on_hand})`), lang)}</summary>
           <SizeCounts lang={lang} sellerId={sellerId} productId={offer.product_id} choices={several} t={t} />
+        </details>
+      ) : null}
+      {/* How many one order may take (D-215). */}
+      {!hidden && !digital ? (
+        <details data-most="">
+          <summary className="min-h-12 cursor-pointer py-3 text-sm font-semibold text-highland underline">{offer.most_per_order === null ? s.most : fill(s.mostNow, { count: howMany(offer.most_per_order, offer.unit, t.units) })}</summary>
+          <form
+            className="flex flex-wrap items-end gap-2 text-sm"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const most = String(new FormData(event.currentTarget).get("most_per_order") ?? "").trim();
+              void run(() => browserApi.PATCH("/api/v1/seller/{seller_id}/offers/{offer_id}", { ...path, body: { most_per_order: most ? Number(most) : null } }), s.saved);
+            }}
+          >
+            <label className="space-y-1">
+              <span className="block">{s.mostHint}</span>
+              <input name="most_per_order" type="number" min={1} max={999} step={1} inputMode="numeric" aria-label={s.most} defaultValue={offer.most_per_order ?? undefined} className="min-h-12 w-24 rounded-card border border-line bg-white px-3" />
+            </label>
+            <button type="submit" disabled={busy} className={BUTTON_QUIET}>{s.save}</button>
+          </form>
         </details>
       ) : null}
       {/* One product can be kept in the shop's town, or at the shop (D-180). While the shop sends nowhere
@@ -210,7 +231,7 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
       {note && !note.ok ? <ProblemNotice code={note.code} text={note.text} retry={note.retry} busy={busy} className="text-sm font-semibold text-clay" /> : null}
       {note?.kept ? (
         <ul className="flex flex-wrap gap-x-4" data-kept-orders="">
-          {note.kept.orders.map((one) => <li key={one.seller_order_id}><PageLink href={`/${lang}/seller/${sellerId}/orders/${one.seller_order_id}`} className={LINK}>{fill(s.stockKeptOrder, { code: one.order_code, count: one.pieces })}</PageLink></li>)}
+          {note.kept.orders.map((one) => <li key={one.seller_order_id}><PageLink href={`/${lang}/seller/${sellerId}/orders/${one.seller_order_id}`} className={LINK}>{fill(s.stockKeptOrder, { code: one.order_code, count: howMany(one.pieces, offer.unit, t.units) })}</PageLink></li>)}
           {/* The API names twenty of them at most. */}
           {note.kept.orders.reduce((sum, one) => sum + one.pieces, 0) < note.kept.count ? <li><PageLink href={`/${lang}/seller/${sellerId}/orders`} className={LINK}>{s.navOrders} …</PageLink></li> : null}
         </ul>

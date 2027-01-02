@@ -19,10 +19,12 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from itertools import pairwise
 
+from markx.catalog import units
 from markx.catalog.choices import COLOURS, LETTERS, colour_kept
 from markx.core import public_words
 from markx.core.ethiopic import is_ethiopic_char
 from markx.posts.prices import Why, read_price
+from markx.posts.units_read import read_price_and_unit, without_the_unit
 from markx.search.words import GOODS, Unit, Words, split
 
 TITLE_MAX = 100
@@ -50,6 +52,8 @@ class Read:
     title: str = ""
     description: str = ""
     price_santim: int | None = None
+    # What the price is for: a piece, a kilo and so on (D-215).
+    unit: str = "piece"
     # Where MarkX asks: the prices and the categories that came into question.
     prices: tuple[int, ...] = ()
     category: str | None = None
@@ -601,7 +605,7 @@ def read(text: str, words: Words, shops_own: frozenset[str] = frozenset()) -> Re
     about = [line for line in about if line.casefold() not in calls] or about
     asks: list[Ask] = []
     whole = "\n".join(lines.goods)
-    price = read_price("\n".join(lines.signed))
+    price, unit = read_price_and_unit("\n".join(lines.signed))
     titles = [line for one in about if _has_a_word(line := _as_title(one))]
     title = next(
         (line for line in titles[:4] if _is_title(words, line)), titles[0] if titles else ""
@@ -637,8 +641,9 @@ def read(text: str, words: Words, shops_own: frozenset[str] = frozenset()) -> Re
         asks.append(Ask.COLOURS)
     return Read(
         title=title,
-        description=_described(lines.goods, title, own),
+        description=_described(lines.goods, title, own, unit.value),
         price_santim=None if several else price.santim,
+        unit=units.Unit.PIECE.value if several else unit.value,
         prices=price.seen,
         category=category,
         categories=categories,
@@ -659,14 +664,15 @@ def _has_a_word(line: str) -> bool:
     return len(letters) >= (2 if any(is_ethiopic_char(one) for one in letters) else 3)
 
 
-def _only_a_price(line: str) -> bool:
+def _only_a_price(line: str, unit: str) -> bool:
     """The price has its own place, and in the words it would be wrong after the next change."""
+    line = without_the_unit(line, unit)
     return bool(read_price(line).seen) and not _has_a_word(_as_title(line))
 
 
-def _described(lines: list[str], title: str, own: frozenset[str]) -> str:
+def _described(lines: list[str], title: str, own: frozenset[str], unit: str) -> str:
     """The words of the shop, without its own name and without a first line that is the title."""
-    kept = [line for line in lines if line.casefold() not in own and not _only_a_price(line)]
+    kept = [line for line in lines if line.casefold() not in own and not _only_a_price(line, unit)]
     if len(kept) > 1 and kept[0] == title:
         kept = kept[1:]
     return "\n".join(kept)

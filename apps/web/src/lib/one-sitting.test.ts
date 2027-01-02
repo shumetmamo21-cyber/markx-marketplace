@@ -122,7 +122,7 @@ describe("what was typed for a new product", () => {
   });
 
   it("is never the private link, a file, a photo or the yes to the list of things never sold", () => {
-    const form = readFileSync(new URL("../components/seller/ListingForm.tsx", import.meta.url), "utf8") + readFileSync(new URL("../components/seller/PhotoPicker.tsx", import.meta.url), "utf8") + readFileSync(new URL("../components/seller/OfferDelivery.tsx", import.meta.url), "utf8");
+    const form = readFileSync(new URL("../components/seller/ListingForm.tsx", import.meta.url), "utf8") + readFileSync(new URL("../components/seller/PhotoPicker.tsx", import.meta.url), "utf8") + readFileSync(new URL("../components/seller/OfferDelivery.tsx", import.meta.url), "utf8") + readFileSync(new URL("../components/seller/SoldBy.tsx", import.meta.url), "utf8");
     const named = new Set([...form.matchAll(/ name="([a-z_]+)"/g)].map(([, name]) => name!));
     const left = [...named].filter((name) => !(KEPT_FIELDS as readonly string[]).includes(name));
     expect(left.sort()).toEqual(["banned", "digital_file", "digital_link", "photos"]);
@@ -140,14 +140,14 @@ describe("what was typed for a new product", () => {
 
 describe("another product like this one", () => {
   const LISTING = {
-    title_en: NAME, title_am: NAME, description_en: "Warm.", description_am: "ሞቅ ያለ።", category_id: "c-1", condition: "used", handmade: true, price_santim: 45050,
+    title_en: NAME, title_am: NAME, description_en: "Warm.", description_am: "ሞቅ ያለ።", category_id: "c-1", condition: "used", handmade: true, price_santim: 45050, unit: "piece",
     made_to_order_days: null, digital_delivery: null, digital_link: "https://private.example/x", on_hand: 7, available: 7,
     delivers_by_seller_rider: true, delivers_by_partner_courier: false, offers_shop_collection: false, own_town_only: false, warranty_months: 6,
   } as const;
   it("begins with its category, condition, words, price, delivery and warranty, and not with its pieces", () => {
     expect(startLike(LISTING, "am")).toEqual({
       selling: "carried", title_en: "", title_am: NAME, description_en: "Warm.", description_am: "ሞቅ ያለ።", category_id: "c-1", condition: "used",
-      handmade: "on", price: "450.5", sold: "stock", collection: "", rider: "on", courier: "", own_town_only: "", warranty_months: "6",
+      handmade: "on", price: "450.5", unit: "piece", sold: "stock", collection: "", rider: "on", courier: "", own_town_only: "", warranty_months: "6",
     });
   });
   it("keeps the days of one made to order, and never takes the private link of a digital one", () => {

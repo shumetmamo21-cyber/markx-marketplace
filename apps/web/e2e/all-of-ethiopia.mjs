@@ -165,6 +165,12 @@ try {
   watch(staff, 'staff');
   await signInStaff(staff, TOTP);
   const asStaff = caller(staff);
+  // Somebody of the staff buys nothing with this account: the checkout says so, with the way out (D-215).
+  await staff.goto(`${BASE}/en/checkout`);
+  await main(staff).getByRole('heading', { name: en.orders.staffOnly }).waitFor();
+  await main(staff).getByRole('link', { name: en.auth.signOut, exact: true }).tap();
+  await staff.waitForURL(`${BASE}/en/sign-in`);
+  await button(main(staff), en.auth.signOut).waitFor();
   for (const one of (await done(asStaff('GET', `/api/v1/admin/sellers/${id}`), 'the application')).documents) await done(asStaff('POST', `/api/v1/admin/sellers/${id}/documents/${one.id}/review`, { decision: 'accepted' }), 'a paper');
   await inBoth(staff, `/admin/sellers/${id}`, 'staff-application', (t, lang) => [lang === 'am' ? 'ባሕር ዳር' : 'Bahir Dar', t.admin.seenHow, t.admin.seenCall]);
   await staff.getByLabel(en.admin.seenCall).first().check();
@@ -187,6 +193,9 @@ try {
   await button(main(owner), w.save).tap();
   await main(owner).getByText('This delivery price is too high. It may be at most ETB 3,000.').waitFor();
   await far.getByLabel(w.price).fill('250');
+  // What was said of the price goes, and everything below it moves up: a tap in that moment lands beside its button.
+  await main(owner).getByText('This delivery price is too high.').waitFor({ state: 'detached' });
+  await main(owner).locator('[data-birr-problem]').waitFor({ state: 'detached' });
   await button(main(owner), w.addTown).tap();
   await main(owner).getByLabel(en.town.townField).fill('mekel');
   await main(owner).locator('[data-place-finder] li button', { hasText: 'Mekelle' }).tap();

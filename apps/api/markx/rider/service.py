@@ -117,6 +117,7 @@ def _view(
                 "variant_label": getattr(item, f"variant_label_{language}")
                 or getattr(item, f"variant_label_{other}"),
                 "quantity": item.quantity,
+                "unit": item.unit,
             }
             for item in items
         ],

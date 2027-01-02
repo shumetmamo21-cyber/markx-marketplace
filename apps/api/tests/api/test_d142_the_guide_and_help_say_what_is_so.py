@@ -61,6 +61,9 @@ SETTINGS = {
     "bill_due_days": "billing.due_days",
     "bill_pause_after_days": "billing.pause_after_days",
     "telegram_sign_in_minutes": "auth.telegram_sign_in_minutes",
+    # Of somebody whose number nobody has confirmed (D-215).
+    "guest_pieces_of_product": "orders.max_unconfirmed_units_per_offer",
+    "guest_pieces_of_shop": "orders.max_unconfirmed_units_per_seller",
     "telegram_removal_wait_days": "auth.email_reset_telegram_block_days",
 }
 SWITCHES = {
@@ -72,6 +75,7 @@ SWITCHES = {
 OTHERS = {
     "support_contact", "handover_attempts", "received_answer_days", "telegram_removal_days",
     "price_warning_days", "guest_order_at_most_santim", "guest_open_orders", "fee_rate_bps",
+    "confirmed_order_at_most_santim", "confirmed_open_orders",  # once it is confirmed (D-215)
     "fee_cap_santim", "free_months", "free_months_last_day", "emails_are_sent",
     # Older texts, which had their number written into them until D-145.
     "digital_answer_days", "digital_look_again_days", "made_to_order_days_at_most",

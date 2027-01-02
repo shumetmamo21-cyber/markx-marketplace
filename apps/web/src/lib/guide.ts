@@ -44,7 +44,7 @@ export function guideSteps(t: Texts, lang: Locale, rules: Rules): GuideStep[] {
       rules.level_to_be_seen >= 2 ? g.open5visit : g.open5, g.openSteps,
     ]],
     ["send", g.sendTitle, [g.send1, g.send2, rules.markx_delivery_prices === "none" ? g.send3 : g.send3markx, fill(g.send4, { most: formatPrice(rules.delivery_at_most_santim, lang) })]],
-    ["product", g.productTitle, [fill(g.product1, { photos: rules.photos_at_most }), g.productPhotos, g.product2, g.product3, g.product4, g.productNext, say(lang, g.productKept, { hours: KEPT_HOURS }), g.product5, g.product6]],
+    ["product", g.productTitle, [fill(g.product1, { photos: rules.photos_at_most }), g.productPhotos, g.product2, g.product3, g.productUnit, g.product4, g.productNext, say(lang, g.productKept, { hours: KEPT_HOURS }), g.product5, g.product6]],
     ["price", g.priceTitle, [g.price1, g.price2, g.price3, g.price4, g.price5]],
     ["answer", g.answerTitle, [
       say(lang, hours ? g.answer1 : g.answer1always, { minutes: rules.response_window_minutes, opened: opened(rules, lang), ...hours }),
@@ -83,7 +83,8 @@ export function helpAnswers(t: Texts, lang: Locale, rules: Rules | undefined): G
   if (rules?.guests_may_order) {
     answers.push(["guest", h.guestTitle, [
       h.guestText, rules.guests_may_collect ? h.guestCollect : h.guestDoor,
-      say(lang, h.guestLimits, { amount: formatPrice(rules.guest_order_at_most_santim, lang), orders: rules.guest_open_orders }), h.guestLink,
+      say(lang, h.guestLimits, { amount: formatPrice(rules.guest_order_at_most_santim, lang), product: rules.guest_pieces_of_product, shop: rules.guest_pieces_of_shop, orders: rules.guest_open_orders }),
+      say(lang, h.guestConfirmed, { more: formatPrice(rules.confirmed_order_at_most_santim, lang), orders: rules.confirmed_open_orders }), h.guestLink,
     ]], ["lost-order", h.lostOrderTitle, [h.lostOrderText]]);
   }
   answers.push(["delivery", h.deliveryTitle, [

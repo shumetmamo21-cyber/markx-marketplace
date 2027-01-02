@@ -207,8 +207,14 @@ def update_offer(
     db: Db,
     lang: LangQuery = "am",
 ) -> SellerOfferDetailOut:
+    # How many one order may take is changed only where it was sent: null takes the limit away (D-215).
+    most = {"most_per_order"} - body.model_fields_set
     service.update_offer(
-        db, context.principal.actor(request), context.seller, offer_id, **body.model_dump()
+        db,
+        context.principal.actor(request),
+        context.seller,
+        offer_id,
+        **body.model_dump(exclude=most),
     )
     return _detail(db, context, offer_id, lang)
 

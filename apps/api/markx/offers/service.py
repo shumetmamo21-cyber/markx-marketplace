@@ -28,6 +28,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from types import EllipsisType
 
 from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
@@ -43,6 +44,7 @@ from markx.images import copies
 from markx.notifications import service as notifications
 from markx.offers import digital, family, reminders, shelf
 from markx.offers.models import (
+    MOST_OF_A_LINE,
     Condition,
     DigitalDelivery,
     Inventory,
@@ -135,6 +137,7 @@ def _offer_snapshot(offer: Offer) -> dict[str, object]:
         "own_town_only": offer.own_town_only,
         "made_to_order_days": offer.made_to_order_days,
         "digital_delivery": offer.digital_delivery,
+        "most_per_order": offer.most_per_order,
     }
 
 
@@ -390,6 +393,8 @@ class OfferInput:
     # A digital item (D-115): a shop's own listing only, new, never carried,
     # never made to order, and with no stock count.
     digital_delivery: str | None = None
+    # How many of it one order may take at most (D-215); None: as many as there are.
+    most_per_order: int | None = None
 
 
 MADE_TO_ORDER_MAX_DAYS = 90  # PROVISIONAL P-114-5
@@ -411,6 +416,14 @@ def _check_delivery(rider: bool, courier: bool, collection: bool) -> None:
 
 
 check_delivery = _check_delivery
+
+
+def check_most_per_order(most: int | None) -> None:
+    if most is not None and not 1 <= most <= MOST_OF_A_LINE:
+        raise ValidationFailed(
+            "most_per_order_invalid",
+            f"Say how many one order may take at most: 1 to {MOST_OF_A_LINE}, or leave it empty.",
+        )
 
 
 def check_digital(data: OfferInput) -> None:
@@ -459,6 +472,7 @@ def create_offer(
     else:
         check_digital(data)
     check_made_to_order_days(data.made_to_order_days)
+    check_most_per_order(data.most_per_order)
     if not 0 <= data.quantity <= MAX_STOCK:
         raise ValidationFailed("stock_invalid", "Enter a stock count from 0 upward.")
     found = db.execute(
@@ -527,6 +541,8 @@ def create_offer(
     offer.own_town_only = data.own_town_only and data.digital_delivery is None
     offer.made_to_order_days = data.made_to_order_days
     offer.digital_delivery = data.digital_delivery
+    # A digital item is one copy (D-115).
+    offer.most_per_order = data.most_per_order if data.digital_delivery is None else None
     try:
         db.flush()
     except IntegrityError as exc:
@@ -578,9 +594,11 @@ def update_offer(
     delivers_by_partner_courier: bool | None = None,
     offers_shop_collection: bool | None = None,
     own_town_only: bool | None = None,
+    most_per_order: int | EllipsisType | None = ...,
 ) -> Offer:
     """Quick edit (S-04, S-24). A price change is written to the price
-    history and counts as confirming the price."""
+    history and counts as confirming the price. `most_per_order`: None takes the limit away, and left out it
+    stays as it is."""
     _require_trading(seller)
     offers = _own_offers(db, seller.id, offer_id)
     first = offers[0]
@@ -617,6 +635,9 @@ def update_offer(
             offer.offers_shop_collection = offers_shop_collection
         if own_town_only is not None:
             offer.own_town_only = own_town_only and offer.digital_delivery is None
+        if most_per_order is not ...:
+            check_most_per_order(most_per_order)
+            offer.most_per_order = most_per_order if offer.digital_delivery is None else None
         if offer.digital_delivery is None:
             _check_delivery(
                 offer.delivers_by_seller_rider, offer.delivers_by_partner_courier,

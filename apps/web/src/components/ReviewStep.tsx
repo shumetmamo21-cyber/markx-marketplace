@@ -10,6 +10,8 @@ import { noticeReady } from "@/lib/order-notice";
 import { formatPrice } from "@/lib/price";
 
 import { AmountLine } from "./AmountLine";
+import { times } from "@/lib/units";
+
 import { type CheckoutText, GoOn, isMade, MadeNote, NextHeading } from "./CheckoutParts";
 import { Note } from "./Note";
 import { OpeningLine } from "./OpeningLine";
@@ -54,7 +56,7 @@ export function ReviewStep({ id, title, review: { quote, changed }, to, payment,
           <ul className="text-sm">
             {group.items.map((item) => (
               <li key={item.offer_id} className="wrap-anywhere">
-                {item.quantity} × <ShopWords page={lang}>{item.product_name}</ShopWords>{item.variant_label ? ` · ${item.variant_label}` : ""}
+                {times(item.quantity, item.unit, t.units)} <ShopWords page={lang}>{item.product_name}</ShopWords>{item.variant_label ? ` · ${item.variant_label}` : ""}
                 <MadeNote item={item} t={t} />
               </li>
             ))}

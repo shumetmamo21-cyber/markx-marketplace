@@ -7,11 +7,12 @@ import { fill } from "@/lib/i18n";
 import { SHOW_PHOTO } from "@/lib/photo-of";
 import { afterPress, wordsToChoose } from "@/lib/sizes";
 
-import { AddToCart } from "./AddToCart";
+import { BuyMany } from "./BuyMany";
+import type { Count } from "./HowMany";
 
 /** One size or colour as the page has it: its price in words, whether it can be ordered now, and the
  * photo that shows its colour. */
-export type Pick = { offerId: string; variantId: string; words: string[]; price: string; there: boolean; photo?: string };
+export type Pick = { offerId: string; variantId: string; words: string[]; price: string; santim: number; there: boolean; photo?: string };
 type Words = { choose: string; chooseFirst: string; soldOut: string; notTogether: string };
 
 /** What was chosen, for what stands on the page further down. */
@@ -27,7 +28,7 @@ const TAP = "inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-c
 
 // A product in several sizes or colours (D-209): the buyer chooses, sees what is gone, and cannot order
 // before the choice is made. Pressed too early, the button leads to what is still to choose.
-export function ChooseAndBuy({ ways, picks, named, priceOfAll, orders, cartHref, labels, note, t, children, after }: {
+export function ChooseAndBuy({ ways, picks, named, priceOfAll, orders, cartHref, labels, note, count, t, children, after }: {
   /** "Size", "Colour": what there is to choose. */
   ways: string[];
   picks: Pick[];
@@ -40,6 +41,8 @@ export function ChooseAndBuy({ ways, picks, named, priceOfAll, orders, cartHref,
   cartHref: string;
   labels: AddToCartLabels;
   note?: { label: string; hint: string };
+  /** How many may be ordered (D-215). */
+  count: Count;
   t: Words;
   children: ReactNode;
   /** What comes below the button, and may name the price of the chosen one. */
@@ -96,7 +99,7 @@ export function ChooseAndBuy({ ways, picks, named, priceOfAll, orders, cartHref,
       ))}
       {children}
       {orders && picks.some((each) => each.there) ? (
-        <AddToCart
+        <BuyMany
           offerId={one?.there ? one.offerId : null}
           onMissing={() => {
             setAsked(true);
@@ -108,6 +111,8 @@ export function ChooseAndBuy({ ways, picks, named, priceOfAll, orders, cartHref,
           labels={labels}
           note={note}
           price={price}
+          count={count}
+          santim={one?.santim ?? 0}
         />
       ) : null}
     </div>

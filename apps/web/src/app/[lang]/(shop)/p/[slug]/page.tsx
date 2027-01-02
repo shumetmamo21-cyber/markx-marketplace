@@ -3,13 +3,15 @@ import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { AddToCart } from "@/components/AddToCart";
+import { BuyMany } from "@/components/BuyMany";
 import { ChooseAndBuy, OfTheChosen } from "@/components/ChooseAndBuy";
 import { DeliverTo, deliverToHref } from "@/components/DeliverTo";
 import { DigitalBuyerSteps } from "@/components/DigitalSteps";
 import { Gallery } from "@/components/Gallery";
 import { Icon } from "@/components/Icon";
 import { OpeningLine } from "@/components/OpeningLine";
-import { atMostAtFirst, NewBuyers, notNew } from "@/components/NewBuyers";
+import type { Count } from "@/components/HowMany";
+import { roomHere } from "@/components/NewBuyers";
 import { PageLink } from "@/components/PageLink";
 import { PriceHistoryChart } from "@/components/PriceHistoryChart";
 import { ReportForm } from "@/components/ReportForm";
@@ -35,6 +37,7 @@ import { publicOrigin } from "@/lib/share";
 import { asked as askedThere } from "@/lib/there";
 import { ifAnswered } from "@/lib/title";
 import { BADGE, BUTTON_QUIET, CARD, CHIP, CHIP_CHOSEN, HEADING, LINK } from "@/lib/ui";
+import { priced, unitWords } from "@/lib/units";
 import { langOf } from "@/lib/words-lang";
 import { versionShown } from "@/lib/versions";
 
@@ -144,21 +147,21 @@ function DeliveryFacts({ offer, area, total, lang, t }: OfferProps & { area: str
   );
 }
 
-function Buy({ offer, lang, t, bar = false }: OfferProps & { bar?: boolean }) {
+function Buy({ offer, lang, t, bar = false, count }: OfferProps & { bar?: boolean; count?: Count }) {
   if (!offer.in_stock) return <p className="font-semibold text-clay">{t.product.outOfStock}</p>;
   // The line above it says why, and from when (D-171).
   if (offer.takes_orders === false) return <p className="font-semibold text-clay">{t.opening.notNow}</p>;
+  const buy = {
+    offerId: offer.id,
+    cartHref: `/${lang}/cart`,
+    labels: addToCartLabels(t),
+    note: offer.made_to_order_days != null ? { label: t.product.note, hint: t.product.noteHint } : undefined,
+    price: bar ? priced(formatPrice(offer.price_santim, lang), offer.unit, t.units) : undefined,
+  };
   return (
     // Each offer has a button of its own: what was said of one ("Added to your
     // cart") is not said of the next one looked at.
-    <AddToCart
-      key={offer.id}
-      offerId={offer.id}
-      cartHref={`/${lang}/cart`}
-      labels={addToCartLabels(t)}
-      note={offer.made_to_order_days != null ? { label: t.product.note, hint: t.product.noteHint } : undefined}
-      price={bar ? formatPrice(offer.price_santim, lang) : undefined}
-    />
+    count && !offer.digital_delivery ? <BuyMany key={offer.id} {...buy} count={count} santim={offer.price_santim} /> : <AddToCart key={offer.id} {...buy} />
   );
 }
 
@@ -228,16 +231,15 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
       api.GET("/api/v1/catalog/products/{slug}/questions", { params: { path: { slug: product.slug }, query: { limit: questionsAsked(one(raw.questions)) } } }),
       signedIn ? api.GET("/api/v1/me/questions", { params: { query: { product: product.slug } } }) : null,
     ]);
-    return { known: notNew(signedIn), signedIn: signedIn !== null, standing: standing.data ?? [], mine: mine?.data ?? [] };
+    return { signedIn: signedIn !== null, standing: standing.data ?? [], mine: mine?.data ?? [] };
   };
-  const [{ offers, variant, history }, reviews, pictures, asked, most] = await Promise.all([
+  const [{ offers, variant, history }, reviews, pictures, asked] = await Promise.all([
     offered(),
     api.GET("/api/v1/catalog/products/{slug}/reviews", {
       params: { path: { slug: product.slug }, query: { lang, limit: REVIEWS_PER_PAGE, before: /^[0-9a-f-]{36}$/.test(before) ? before : undefined } },
     }),
     api.GET("/api/v1/catalog/products/{slug}/images", { params: { path: { slug: product.slug } } }),
     questions(),
-    atMostAtFirst(),
   ]);
   // In the page's own addresses only where nothing is remembered.
   const zone = mine ? "" : (offers.zone_code ?? "");
@@ -254,6 +256,10 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   }) : [];
   const ranked = ways.length ? sized.filter(({ offer }) => offer.in_stock).concat(sized).slice(0, 1).map(({ offer }) => offer) : offers.offers.filter((offer) => offer.variant_id === variant?.id);
   const best = ranked.find((offer) => offer.is_default) ?? ranked[0];
+  // What whoever reads this may order of it (D-215); of the other shops' offers it is asked when it matters.
+  const room = best && best.in_stock && best.takes_orders !== false && !best.digital_delivery ? await roomHere(lang, best.id) : null;
+  const units = unitWords(t, offers.offers);
+  const count = (offer: RankedOffer): Count => ({ lang, unit: offer.unit, units, most: offer.most_per_order, room: offer === best || !room ? room : { ...room, words: [], confirm: null }, t: { quantity: t.cart.quantity, fewer: t.cart.fewer, more: t.cart.more, most: t.product.mostPerOrder } });
   // A digital listing (D-115) has no delivery to compare and no handover to
   // check at: how buying it works is shown instead.
   const allDigital = ranked.length > 0 && ranked.every((offer) => offer.digital_delivery);
@@ -329,13 +335,13 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             ) : null}
           </div>
 
-          {!asked.known && (prices.length || best) ? <NewBuyers most={most} santim={ways.length ? Math.min(...prices) : best!.price_santim} lang={lang} t={t} /> : null}
           {best && ways.length ? (
             <ChooseAndBuy
               ways={ways}
-              picks={sized.map(({ v, offer }) => ({ offerId: offer.id, variantId: v.id, words: v.words ?? [], price: formatPrice(offer.price_santim, lang), there: offer.in_stock, photo: photoOf(v.colour) }))}
+              picks={sized.map(({ v, offer }) => ({ offerId: offer.id, variantId: v.id, words: v.words ?? [], price: priced(formatPrice(offer.price_santim, lang), offer.unit, t.units), santim: offer.price_santim, there: offer.in_stock, photo: photoOf(v.colour) }))}
               named={one(raw.variant) || null}
-              priceOfAll={from(prices, lang, t)}
+              priceOfAll={priced(from(prices, lang, t), best.unit, t.units)}
+              count={count(best)}
               orders={best.takes_orders !== false}
               cartHref={`/${lang}/cart`}
               labels={addToCartLabels(t)}
@@ -352,7 +358,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             </ChooseAndBuy>
           ) : best ? (
             <div className="space-y-1">
-              <p className="price text-3xl">{formatPrice(best.price_santim, lang)}</p>
+              <p className="price text-3xl">{priced(formatPrice(best.price_santim, lang), best.unit, t.units)}</p>
               {ranked.length > 1 && best.is_default ? (
                 <p className={BADGE}>
                   {t.product.best}
@@ -391,7 +397,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                 <OfferOpening offer={best} lang={lang} t={t} />
                 <OfferTerms offer={best} lang={lang} t={t} />
               </div>
-              <Buy offer={best} lang={lang} t={t} bar />
+              <Buy offer={best} lang={lang} t={t} bar count={count(best)} />
               {allDigital ? <><DigitalBuyerSteps t={t.digital} /><p className="text-sm text-slate" data-only-here="">{t.digital.onlyHere}</p></>
                 : best.in_stock && best.takes_orders !== false ? <Delivery best={best} area={area} back={back} lang={lang} t={t} />
                 : null}
@@ -408,14 +414,14 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                   <div className="flex flex-wrap items-start gap-x-3">
                     <div className="min-w-0 flex-1 basis-28"><OfferShop offer={offer} lang={lang} t={t} /></div>
                     <div className="ml-auto text-right">
-                      <p className="price flex min-h-12 items-center justify-end text-xl">{formatPrice(offer.price_santim, lang)}</p>
+                      <p className="price flex min-h-12 items-center justify-end text-xl">{priced(formatPrice(offer.price_santim, lang), offer.unit, t.units)}</p>
                       {offer === best ? <p className={BADGE}>{t.product.best}</p> : null}
                     </div>
                   </div>
                   <OfferOpening offer={offer} lang={lang} t={t} />
                   <OfferTerms offer={offer} lang={lang} t={t} />
                   {area && offer.in_stock && !offer.digital_delivery ? <div className="text-sm"><DeliveryFacts offer={offer} area={area} lang={lang} t={t} /></div> : null}
-                  {offer === best ? <p className="text-sm text-slate">{t.product.bestHere}</p> : <div className="max-w-xs"><Buy offer={offer} lang={lang} t={t} /></div>}
+                  {offer === best ? <p className="text-sm text-slate">{t.product.bestHere}</p> : <div className="max-w-xs"><Buy offer={offer} lang={lang} t={t} count={count(offer)} /></div>}
                   <ReportForm target={{ type: "offer", id: offer.id }} t={report} />
                 </li>
               ))}

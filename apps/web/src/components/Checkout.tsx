@@ -17,10 +17,11 @@ import { tellNextPage } from "@/lib/next-page";
 import type { CartAtCheckout, StepsOfCheckout } from "@/lib/order-words";
 import { type Method, useOrdering } from "@/lib/ordering";
 import { refusedNumber } from "@/lib/phone";
-import { CHOICE, LINK } from "@/lib/ui";
+import { LINK } from "@/lib/ui";
+import type { UnitWords } from "@/lib/units";
 import type { FinderWords } from "@/lib/place-words";
 
-import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, Field, GoOn, HowItComes, isMade, NextNeeded, PaymentChoices, ReviewLate, SignInAgain, SoFar } from "./CheckoutParts";
+import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, Choice, DeliveryChoices, Emptied, Field, GoOn, HowItComes, isMade, NextNeeded, PaymentChoices, ReviewLate, SignInAgain, SoFar } from "./CheckoutParts";
 import { DoneLine } from "./DoneLine";
 import { Icon } from "./Icon";
 import { NewAddress } from "./NewAddress";
@@ -45,7 +46,7 @@ const PAYMENTS: Payment[] = ["cash", ...DIGITAL_PAYMENTS];
 // open, so that nothing is priced for another town than the pages said.
 // `me`: the name and the number of the account, for whoever picks everything up and has no address
 // (D-187).
-export function Checkout({ lang, t, addresses: initial, mine, me, empty }: { lang: Locale; t: ErrorTexts & Pick<Messages, "checkout" | "opening" | "place" | "time"> & { cart: CartAtCheckout; steps: StepsOfCheckout; town: FinderWords; digital: DigitalWords<"buyer"> }; addresses: Address[]; mine: MyPlace | null; me: { name: string | null; phone: string | null }; empty: ReactNode }) {
+export function Checkout({ lang, t, addresses: initial, mine, me, empty }: { lang: Locale; t: ErrorTexts & Pick<Messages, "checkout" | "opening" | "place" | "time"> & { cart: CartAtCheckout; steps: StepsOfCheckout; town: FinderWords; digital: DigitalWords<"buyer">; units: UnitWords }; addresses: Address[]; mine: MyPlace | null; me: { name: string | null; phone: string | null }; empty: ReactNode }) {
   const c = t.checkout;
   const d = t.digital;
   const router = useRouter();
@@ -174,23 +175,19 @@ export function Checkout({ lang, t, addresses: initial, mine, me, empty }: { lan
               <fieldset className="space-y-2">
                 <legend className="sr-only">{c.step1}</legend>
                 {addresses.map((a) => (
-                  <label key={a.id} className={CHOICE}>
-                    <input
-                      type="radio"
-                      name="address"
-                      className="h-5 w-5 shrink-0"
-                      checked={a.id === addressId}
-                      onChange={() => {
-                        setAddressId(a.id);
-                        setSaved(false);
-                        change();
-                      }}
-                    />
-                    <span className="min-w-0">
-                      <span className="block font-semibold">{a.recipient_name} · {area(a)}</span>
-                      <span className="block text-sm text-slate">{a.landmark}</span>
-                    </span>
-                  </label>
+                  <Choice
+                    key={a.id}
+                    name="address"
+                    chosen={a.id === addressId}
+                    onChoose={() => {
+                      setAddressId(a.id);
+                      setSaved(false);
+                      change();
+                    }}
+                  >
+                    <span className="block font-semibold">{a.recipient_name} · {area(a)}</span>
+                    <span className="block text-sm text-slate">{a.landmark}</span>
+                  </Choice>
                 ))}
               </fieldset>
             ) : null}

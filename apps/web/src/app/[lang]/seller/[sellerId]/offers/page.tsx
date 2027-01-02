@@ -20,6 +20,7 @@ import { priceOfSizes } from "@/lib/sizes";
 import { shopTitled } from "@/lib/title";
 import { BUTTON, BUTTON_QUIET, LINK } from "@/lib/ui";
 import { offerRowWords } from "@/lib/offer-words";
+import { priced } from "@/lib/units";
 import { OFFERS_ERRORS, withErrors } from "@/lib/page-errors";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/offers">) => shopTitled(params, (t) => t.seller.offersTitle);
@@ -85,7 +86,7 @@ export default async function SellerOffersPage({ params, searchParams }: PagePro
             offer={offer}
             said={sends.data}
             hidden={trades ? null : t.listings.hidden}
-            price={priceOfSizes(offer, (santim) => formatPrice(santim, lang), t.card.from)}
+            price={priced(priceOfSizes(offer, (santim) => formatPrice(santim, lang), t.card.from), offer.unit, t.units)}
             t={rowText}
             confirmedText={fill(s.confirmedAgo, { ago: timeAgo(offer.price_confirmed_at, lang) })}
             // A shop's own listing keeps its photos on its listing page (D-114).

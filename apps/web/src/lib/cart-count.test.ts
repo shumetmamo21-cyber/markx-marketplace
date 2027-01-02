@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { countLabel, itemsIn } from "./cart-count";
+import { countLabel } from "./cart-count";
+import { itemsIn } from "./cart-items";
 
 // D-123: the number on the header's cart.
 
 describe("the number of items in the cart", () => {
   it("counts items, not lines, over every shop", () => {
     expect(itemsIn({ groups: [] })).toBe(0);
-    expect(itemsIn({ groups: [{ items: [{ quantity: 2 }, { quantity: 3 }] }, { items: [{ quantity: 1 }] }, { items: [] }] })).toBe(6);
+    expect(itemsIn({ groups: [{ items: [{ quantity: 2, unit: "piece" }, { quantity: 3, unit: "piece" }] }, { items: [{ quantity: 1, unit: "piece" }] }, { items: [] }] })).toBe(6);
+  });
+
+  it("counts twelve glasses as twelve, and twelve kilos of coffee as one thing (D-215)", () => {
+    expect(itemsIn({ groups: [{ items: [{ quantity: 12, unit: "piece" }, { quantity: 12, unit: "kilo" }, { quantity: 2, unit: "pair" }] }] })).toBe(15);
   });
 
   it("has room for two digits", () => {

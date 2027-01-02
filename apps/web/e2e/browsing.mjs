@@ -57,12 +57,14 @@
 // too. Each run lists one item and ends it again; it orders nothing.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 import { checkAccessibility } from './a11y.mjs';
 import { BRAND } from './name.mjs';
+
+const UNITS = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8')).units;
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -193,7 +195,7 @@ function checkCards(cards, products, facts, where) {
     expect(id && known, `${where}: the API says nothing about ${card.slug}`);
     expect(card.photo, `${where}: ${card.name} has no photo`);
     expect(card.name && card.lines >= 1 && card.lines <= 2, `${where}: "${card.name}" takes ${card.lines} lines`);
-    const words = known.price_santim === null ? '' : `ETB ${(known.price_santim / 100).toLocaleString('en')}`;
+    const words = known.price_santim === null ? '' : `ETB ${(known.price_santim / 100).toLocaleString('en')}${known.unit === 'piece' ? '' : ` a ${known.unit}`}`;
     expect(card.price === words && card.text.includes('Out of stock') === !words, `${where}: ${card.name} says "${card.price}" instead of "${words || 'Out of stock'}": ${card.text}`);
     expect(card.version === known.variant_id, `${where}: ${card.name} opens version ${card.version} instead of ${known.variant_id}`);
     const shop = known.store_name ?? 'No shop right now';
@@ -554,7 +556,8 @@ try {
   await page.goto(`${BASE}/en`);
   await cartSays(page, '1', 'on the next page');
   await page.goto(`${BASE}/en/cart`);
-  await main.locator('section select').first().selectOption('3');
+  await main.locator('[data-quantity] input').first().fill('3');
+  await main.locator('[data-quantity] input').first().press('Enter');
   await cartSays(page, '3', 'after changing how many');
   await page.goto(`${BASE}/en/p/${slug}`);
   await bar.getByRole('button', { name: 'Add to cart' }).tap();
@@ -624,7 +627,8 @@ try {
   expect(cards.length === offered.length && cards.length > 1, `${seller} has ${offered.length} offers and shows ${cards.length}`);
   for (const [i, offer] of offered.entries()) {
     const card = cards[i];
-    const price = offer.in_stock ? `ETB ${(offer.price_santim / 100).toLocaleString('en')}` : '';
+    // With what it is for, where it is not a piece (D-215): another journey may have put up coffee by the kilo.
+    const price = offer.in_stock ? (UNITS[`${offer.unit}_price`] ?? '{price}').replace('{price}', `ETB ${(offer.price_santim / 100).toLocaleString('en')}`) : '';
     expect(card.name === offer.product_name && card.price === price && card.version === offer.variant_id && card.text.includes(offer.variant_label), `${seller}: ${offer.product_name}, ${offer.variant_label}, ${price}: ${JSON.stringify(card)}`);
     expect(!offer.rating_average || card.text.includes(offer.rating_average.toFixed(1)), `${seller}: ${card.name} does not show its rating: ${card.text}`);
     expect(!card.text.includes('not confirmed'), `${seller}: the card of ${card.name} says how old its price is: ${card.text}`);
@@ -675,7 +679,8 @@ try {
   await signInOnThePage(tab, buyerPhone);
   await cartSays(tab, '1', 'after signing in, with the item brought along');
   await tab.goto(`${BASE}/en/cart`);
-  await tab.locator('main section select').first().selectOption('2');
+  await tab.locator('main [data-quantity] input').first().fill('2');
+  await tab.locator('main [data-quantity] input').first().press('Enter');
   await cartSays(tab, '2', 'the signed-in buyer takes two');
   await cartSays(other, '2', 'the second tab, after that');
   await tab.locator('header button[aria-controls=side-menu]').tap();

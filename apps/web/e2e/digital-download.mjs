@@ -210,7 +210,7 @@ try {
   await buyer.goto(`${BASE}/en/cart`);
   await buyer.getByText('Digital items are ordered on their own and need no address.').waitFor();
   await buyer.getByText('One copy', { exact: true }).waitFor();
-  expect(await buyer.locator('main select').count() === 0, 'a digital item offers a quantity');
+  expect(await buyer.locator('main select, main [data-quantity]').count() === 0, 'a digital item offers a quantity');
   await checkAccessibility(buyer, 'a cart with a digital item (en)');
   await fits(buyer, 'a cart with a digital item');
   await buyer.getByRole('link', { name: 'Continue to checkout' }).click();

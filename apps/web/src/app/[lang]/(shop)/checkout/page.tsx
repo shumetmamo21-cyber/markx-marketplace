@@ -3,8 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Checkout } from "@/components/Checkout";
 import { EmptyState } from "@/components/EmptyState";
 import { NeedsScript } from "@/components/NeedsScript";
-import { atMostAtFirst, NewBuyers, notNew } from "@/components/NewBuyers";
-import { NotForStaff } from "@/components/NotForStaff";
+import { roomHere, RoomWords } from "@/components/NewBuyers";
 import { PageLink } from "@/components/PageLink";
 import { checkoutErrors } from "@/lib/checkout-errors";
 import { digitalWords } from "@/lib/checkout-steps";
@@ -16,7 +15,8 @@ import { getMessages } from "@/lib/messages";
 import { cartAtCheckout, stepsOfCheckout } from "@/lib/order-words";
 import { getSignedIn } from "@/lib/session";
 import { titled } from "@/lib/title";
-import { BUTTON } from "@/lib/ui";
+import { BUTTON, BUTTON_QUIET } from "@/lib/ui";
+import { linesOf, unitWords } from "@/lib/units";
 import { finderWords } from "@/lib/place-words";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/checkout">) => titled(params, (t) => t.checkout.title);
@@ -27,17 +27,21 @@ export default async function CheckoutPage({ params }: PageProps<"/[lang]/checko
   const me = await getSignedIn();
   if (!me) redirect(`/${lang}/sign-in?next=/${lang}/checkout`);
   const t = await getMessages(lang);
-  if (me.session_kind === "staff") return <NotForStaff lang={lang} t={t} />;
+  // As `NotForStaff` says it, but the button stands behind the link: here it was in the script of every buyer's
+  // checkout, which has the least to spare (D-215).
+  if (me.session_kind === "staff") {
+    return <EmptyState as="h1" title={t.orders.staffOnly}><PageLink href={`/${lang}/sign-in`} className={BUTTON_QUIET}>{t.auth.signOut}</PageLink></EmptyState>;
+  }
   const api = await serverApi();
-  const [addresses, mine, cart, most] = await Promise.all([api.GET("/api/v1/me/addresses", {}), myPlace(), api.GET("/api/v1/cart", { params: { query: { lang } } }), notNew(me) ? null : atMostAtFirst()]);
+  const [addresses, mine, cart, room] = await Promise.all([api.GET("/api/v1/me/addresses", {}), myPlace(), api.GET("/api/v1/cart", { params: { query: { lang } } }), roomHere(lang)]);
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <h1 className="text-2xl font-extrabold">{t.checkout.title}</h1>
       <NeedsScript words={t.cart.needsScript} />
-      <NewBuyers most={most} santim={cart.data?.items_total_santim ?? 0} lang={lang} t={t} />
+      <RoomWords room={room} lang={lang} />
       <Checkout
         lang={lang}
-        t={{ checkout: t.checkout, cart: cartAtCheckout(t.cart), apiErrors: checkoutErrors(t), digital: digitalWords("buyer", t.digital), steps: stepsOfCheckout(t.steps), opening: t.opening, place: t.place, time: t.time, town: finderWords(t.town) }}
+        t={{ checkout: t.checkout, cart: cartAtCheckout(t.cart), apiErrors: checkoutErrors(t), digital: digitalWords("buyer", t.digital), steps: stepsOfCheckout(t.steps), opening: t.opening, place: t.place, time: t.time, town: finderWords(t.town), units: unitWords(t, linesOf(cart.data)) }}
         addresses={found(addresses)}
         mine={mine}
         me={{ name: me.name, phone: me.phone }}

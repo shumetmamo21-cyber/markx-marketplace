@@ -5,6 +5,8 @@ import { goesOf } from "./goes";
 import type { Locale } from "./i18n";
 import type { ListingValues } from "./listing-draft";
 import { NO_SIZES, type Sizes, sizesOf, sizesRequest } from "./sizes";
+import { UNITS } from "./unit-list";
+import type { Unit } from "./units";
 import { firstSigns, given } from "./words-lang";
 
 type Condition = "new" | "used" | "refurbished" | "open_box";
@@ -22,6 +24,8 @@ export type ListingIn = {
   condition: Condition;
   handmade: boolean;
   price_santim: number;
+  /** What one of it is (D-215); of something digital the piece. */
+  unit: Unit;
   quantity: number;
   made_to_order_days: number | null;
   warranty_months: number;
@@ -57,7 +61,7 @@ export function startNamed(words: string): ListingValues {
 /** The form for "another like this one" (D-147): the same words, category, condition,
  * price, delivery and warranty. Not the photos, the number of pieces, a file or a private
  * link: these are the new product's own. */
-export function startLike(listing: Pick<components["schemas"]["SellerListingDetailOut"], "title_en" | "title_am" | "description_en" | "description_am" | "category_id" | "condition" | "handmade" | "price_santim" | "made_to_order_days" | "digital_delivery" | "delivers_by_seller_rider" | "delivers_by_partner_courier" | "offers_shop_collection" | "own_town_only" | "warranty_months" | "differs_in" | "choices">, page: Locale): ListingValues {
+export function startLike(listing: Pick<components["schemas"]["SellerListingDetailOut"], "title_en" | "title_am" | "description_en" | "description_am" | "category_id" | "condition" | "handmade" | "price_santim" | "made_to_order_days" | "digital_delivery" | "delivers_by_seller_rider" | "delivers_by_partner_courier" | "offers_shop_collection" | "own_town_only" | "warranty_months" | "differs_in" | "choices" | "unit">, page: Locale): ListingValues {
   const title = given(listing.title_en, listing.title_am, page);
   const words = given(listing.description_en, listing.description_am, page);
   const on = (value: boolean) => (value ? "on" : "");
@@ -66,7 +70,7 @@ export function startLike(listing: Pick<components["schemas"]["SellerListingDeta
     ...(listing.digital_delivery ? { digital_kind: listing.digital_delivery } : {}),
     title_en: title.en, title_am: title.am, description_en: words.en, description_am: words.am,
     category_id: listing.category_id, condition: listing.condition, handmade: on(listing.handmade),
-    price: String(listing.price_santim / 100),
+    price: String(listing.price_santim / 100), unit: listing.unit,
     // Which sizes, and not how many of them: those are the new product's own.
     ...(listing.choices?.length ? { choices: JSON.stringify(sizesOf(listing, false)) } : {}),
     sold: listing.made_to_order_days === null ? "stock" : "made_to_order",
@@ -79,7 +83,9 @@ export function startLike(listing: Pick<components["schemas"]["SellerListingDeta
 }
 
 /** As the API keeps them (apps/api/markx/offers/service.py, orders/models.py). */
-export { MADE_TO_ORDER_MAX_DAYS } from "./days-ahead";
+/** How far ahead goods made to order may be ready (D-114). Here, and not beside the days themselves: those need
+ * the whole calendar, and this form is full (D-215). */
+export const MADE_TO_ORDER_MAX_DAYS = 90;
 export { cleanNote, NOTE_MAX_CHARS } from "./note";
 export const LISTING_CONDITIONS: readonly Condition[] = ["new", "used", "refurbished", "open_box"];
 
@@ -100,6 +106,7 @@ export function listingRequest(form: Fields, sizes: Sizes = NO_SIZES, photoColou
     return {
       ...carriedListing(form, text),
       condition: "new",
+      unit: "piece",
       quantity: 0,
       made_to_order_days: null,
       warranty_months: 0,
@@ -128,6 +135,7 @@ function carriedListing(form: Fields, text: (name: string) => string): ListingIn
     condition: LISTING_CONDITIONS.includes(condition) ? condition : "new",
     handmade: form.get("handmade") === "on",
     price_santim: priceToSantim(text("price")) ?? 0, // nothing: the API refuses it
+    unit: UNITS.find((one) => one === text("unit")) ?? "piece",
     quantity: madeToOrder ? 0 : Number(text("quantity") || 0),
     made_to_order_days: madeToOrder ? Number(text("days")) : null,
     warranty_months: Number(text("warranty_months") || 0),
@@ -141,7 +149,6 @@ function carriedListing(form: Fields, text: (name: string) => string): ListingIn
   };
 }
 
-export { arrivalBounds, readyByBounds } from "./days-ahead";
 
 export type ListingState = "live" | "hidden" | "ended" | "takenDown";
 

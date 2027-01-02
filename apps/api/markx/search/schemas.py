@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, Field, StringConstraints
 
+from markx.catalog.units import UnitCode
 from markx.core.schemas import ApiModel, PhoneText
 
 Words = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -54,6 +55,8 @@ class CardFactsOut(ApiModel):
     product_id: uuid.UUID
     # Null when it is sold out everywhere.
     price_santim: int | None
+    # What the price is for: a piece, a kilo and so on (D-215).
+    unit: UnitCode = "piece"
     # False while the shop whose price it is takes no orders, because it is away; and from when it
     # does again, if somebody knows (D-171).
     takes_orders: bool = True

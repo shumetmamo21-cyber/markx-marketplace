@@ -12,9 +12,9 @@ import { ProblemPhotos } from "./ProblemPhotos";
 type Photo = components["schemas"]["ProblemPhotoOut"];
 
 /** What was reported: the kind, which goods, and what the buyer would like. For every side. */
-export function ProblemFacts({ problem, items, digital, shop = false, lang, t }: { problem: Problem; items: Item[]; digital: boolean; shop?: boolean; lang: Locale; t: Pick<Messages, "settle"> }) {
+export function ProblemFacts({ problem, items, digital, shop = false, lang, t }: { problem: Problem; items: Item[]; digital: boolean; shop?: boolean; lang: Locale; t: Pick<Messages, "settle" | "units"> }) {
   const s = t.settle;
-  const goods = wrongGoods(problem, items, lang);
+  const goods = wrongGoods(problem, items, lang, t.units);
   return (
     <>
       {goods && items.length + (items[0]?.quantity ?? 0) > 2 ? <p className="wrap-anywhere">{fill(s.wrongGoods, { goods })}</p> : null}

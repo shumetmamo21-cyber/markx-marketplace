@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints
 
+from markx.catalog.units import UnitCode
 from markx.core.schemas import ApiModel
 
 
@@ -61,6 +62,8 @@ class RiderItemOut(ApiModel):
     title: str
     variant_label: str
     quantity: int
+    # Pieces, or kilos and so on (D-215).
+    unit: UnitCode
 
 
 class PlaceOnTheMap(ApiModel):

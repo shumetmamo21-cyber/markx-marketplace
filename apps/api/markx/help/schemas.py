@@ -77,6 +77,11 @@ class HelpOut(ApiModel):
     guests_may_collect: bool
     guest_order_at_most_santim: int
     guest_open_orders: int
+    guest_pieces_of_product: int
+    guest_pieces_of_shop: int
+    # -- whoever is new and has confirmed the own number in Telegram (D-215) ------------
+    confirmed_order_at_most_santim: int
+    confirmed_open_orders: int
     # -- MarkX's fee ------------------------------------------------------------------
     fee_rate_bps: int | None = Field(description="Hundredths of one per cent; null: no rule.")
     fee_cap_santim: int | None

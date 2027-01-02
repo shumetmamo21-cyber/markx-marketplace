@@ -43,6 +43,7 @@ import { reviewErrors } from "@/lib/review-words";
 import { getSignedIn, inAShell } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { CARD, HEADING, LINK } from "@/lib/ui";
+import { times } from "@/lib/units";
 import { langOf } from "@/lib/words-lang";
 
 // Read once, for the page and for its title.
@@ -109,7 +110,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
   // Right after the order it stands on top. Later the code for the door and what the shop says come first.
   const justPlaced = order.seller_orders.every((part) => part.status === "placed");
   const onThisPhone = over || !news.data?.phone_offered ? null : <PhoneLate who="buyer" home lang={lang}><PhoneAsk who="buyer" by={news.data.by} t={t} /></PhoneLate>;
-  const again = <ReorderButton orderId={order.id} lang={lang} t={pressed} />;
+  const again = <ReorderButton orderId={order.id} lang={lang} t={pressed} units={t.units} />;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -152,9 +153,9 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
             cancel={{ ask: fill(part.digital_payment?.claims.length ? t.digitalPay.cancelAsk : t.guest.cancelAsk, { shop: part.store_name }), yes: t.guest.cancelYes, no: t.guest.cancelNo }}
             part={{ id: part.id, can_cancel: part.can_cancel, can_confirm_received: part.can_confirm_received, can_report_problem: part.can_report_problem }}
             t={pressed}
-            items={part.items.map(({ id, title, variant_label, quantity, digital_delivery, sizes }) => ({ id, title, variant_label, quantity, digital_delivery, sizes }))}
+            items={part.items.map(({ id, title, variant_label, quantity, unit, digital_delivery, sizes }) => ({ id, title, variant_label, quantity, unit, digital_delivery, sizes }))}
             digital={order.is_digital ?? false}
-            report={reportWords(t)}
+            report={reportWords(t, part.items)}
           />
         );
         const first = (
@@ -220,7 +221,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
                     const offer = alternative.offer;
                     return (
                       <li key={alternative.order_item_id} className="space-y-2 rounded-card border border-line bg-white p-3 text-sm">
-                        <p className="text-slate"><Naming words={fill(o.alternativeFor, { quantity: alternative.quantity })} at="title" page={lang}>{item?.title ?? ""}</Naming></p>
+                        <p className="text-slate"><Naming words={fill(o.alternativeFor, { count: times(alternative.quantity, item?.unit ?? "piece", t.units) })} at="title" page={lang}>{item?.title ?? ""}</Naming></p>
                         <p className="flex flex-wrap items-baseline justify-between gap-2">
                           <PageLink href={`/${lang}/s/${offer.store_slug}`} className="inline-flex min-h-12 items-center font-bold wrap-anywhere underline">{offer.store_name}</PageLink>
                           <span className="price text-lg">{formatPrice(offer.price_santim, lang)}</span>

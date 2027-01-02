@@ -142,6 +142,13 @@ export async function fits(page, label) {
 /** Letters `times` as large as the site's own, as set on the phone. */
 export const letters = async (page, times) => (await page.context().newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: 16 * times, fixed: 13 * times } });
 
+/** How many, as somebody types it in the cart or on the page of a product (D-215). */
+export async function types(part, quantity) {
+  const field = part.locator('[data-quantity] input').first();
+  await field.fill(String(quantity));
+  await field.press('Enter');
+}
+
 /** Two quick taps of a finger at one place, by someone who is not sure of the
  * first. The page is not scrolled for them: what is tapped must be in sight. */
 export async function tapTwice(page, button) {

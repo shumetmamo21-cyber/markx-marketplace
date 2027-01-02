@@ -14,6 +14,7 @@ import { getMessages } from "@/lib/messages";
 import { askedMore } from "@/lib/more";
 import { staffTitled } from "@/lib/title";
 import { BUTTON, CARD, FIELD, HEADING } from "@/lib/ui";
+import { priced } from "@/lib/units";
 import { langOf } from "@/lib/words-lang";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -65,7 +66,7 @@ export default async function ListingsPage({ params, searchParams }: PageProps<"
           {(offers?.data?.offers ?? []).map((offer) => (
             <li key={offer.id} className={`${CARD} space-y-2 p-4`}>
               <p className="font-semibold">{offer.store_name} · {condition(offer.condition)}</p>
-              <p className="text-sm text-slate">{fill(a.price, { price: formatPrice(offer.price_santim, lang) })}</p>
+              <p className="text-sm text-slate">{fill(a.price, { price: priced(formatPrice(offer.price_santim, lang), offer.unit, t.units) })}</p>
               <TakeDownForm offerId={offer.id} t={text} />
             </li>
           ))}
@@ -79,7 +80,7 @@ export default async function ListingsPage({ params, searchParams }: PageProps<"
             <li key={offer.id} className={`${CARD} space-y-2 p-4`}>
               <p className="font-bold wrap-anywhere"><ShopWords page={lang}>{offer.product_name}</ShopWords> <span className="font-normal text-slate">· {offer.variant_label}</span></p>
               <p className="text-sm text-slate">
-                {offer.store_name} · {condition(offer.condition)} · {fill(a.price, { price: formatPrice(offer.price_santim, lang) })}
+                {offer.store_name} · {condition(offer.condition)} · {fill(a.price, { price: priced(formatPrice(offer.price_santim, lang), offer.unit, t.units) })}
               </p>
               <p className="text-sm">{fill(a.takenDown, { time: formatDateTime(offer.removed_by_staff_at, lang) })}{offer.reason ? ` · ${fill(a.heldReason, { reason: offer.reason })}` : ""}</p>
               <LiftHoldForm offerId={offer.id} t={text} />
@@ -102,7 +103,7 @@ export default async function ListingsPage({ params, searchParams }: PageProps<"
                 <div className="min-w-0 flex-1 basis-40">
                   <p lang={langOf(row.title, lang)} className="font-bold wrap-anywhere">{row.shown_to_buyers ? <PageLink href={`/${lang}/p/${row.slug}`} className="inline-flex min-h-12 items-center underline">{row.title}</PageLink> : row.title}</p>
                   <p className="text-sm text-slate">
-                    {row.store_name} · {condition(row.condition)}{row.digital_delivery ? ` · ${t.digital[`badge_${row.digital_delivery}`]}` : ""} · {fill(a.price, { price: formatPrice(row.price_santim, lang) })} · {formatDateTime(row.created_at, lang)}
+                    {row.store_name} · {condition(row.condition)}{row.digital_delivery ? ` · ${t.digital[`badge_${row.digital_delivery}`]}` : ""} · {fill(a.price, { price: priced(formatPrice(row.price_santim, lang), row.unit, t.units) })} · {formatDateTime(row.created_at, lang)}
                   </p>
                   <p className="text-sm">
                     <span className={row.shown_to_buyers ? "font-semibold text-highland" : "text-slate"}>{row.shown_to_buyers ? a.listingLive : a.listingNotLive}</span>

@@ -9,6 +9,7 @@ import { amountToSantim, santimAsTyped } from "@/lib/amounts";
 import { apiErrorText, type ErrorTexts, fill } from "@/lib/i18n";
 import type { Item, ShopProblemWords } from "@/lib/settling";
 import { AREA, BUTTON, BUTTON_QUIET, FIELD } from "@/lib/ui";
+import { times, type UnitWords } from "@/lib/units";
 import { type SizedGoods, sizesChosen } from "@/lib/which-size";
 import { wrongAt } from "@/lib/wrong-at";
 
@@ -141,7 +142,7 @@ export function ShopDone({ of, piece, keys, words: w, t }: Props & { piece: bool
 }
 
 /** Which of the goods that came back are good to sell again: only those are on sale again. */
-export function GoodsBack({ of, items, words: w, t }: Props & { items: Item[] }) {
+export function GoodsBack({ of, items, units, words: w, t }: Props & { items: Item[]; units: UnitWords }) {
   const { busy, failed, send } = useSend(w);
   const [marked, setMarked] = useState<string[]>([]);
   const say = (good: string[]) => void send(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/goods-good", {
@@ -152,7 +153,7 @@ export function GoodsBack({ of, items, words: w, t }: Props & { items: Item[] })
       {items.map((item) => (
         <label key={item.id} className="flex min-h-12 items-center gap-3">
           <input type="checkbox" checked={marked.includes(item.id)} onChange={(event) => setMarked(event.target.checked ? [...marked, item.id] : marked.filter((one) => one !== item.id))} className="h-5 w-5 shrink-0" />
-          <span className="min-w-0 wrap-anywhere">{item.quantity} × {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}</span>
+          <span className="min-w-0 wrap-anywhere">{times(item.quantity, item.unit, units)} {item.title}{item.variant_label ? ` (${item.variant_label})` : ""}</span>
         </label>
       ))}
       {failed ? <ProblemNotice code={failed} text={apiErrorText(t, failed)} retry={() => say(marked)} busy={busy} /> : null}

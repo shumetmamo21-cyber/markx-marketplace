@@ -19,6 +19,7 @@ from play.compare import Compare
 from play.hours import closed_when_ordered
 from play.outside import Heard
 from play.people import Person
+from play.units import how_much
 
 CODE = re.compile(r"[A-Z]{2}-[0-9A-Z]{6}")
 AMHARIC = re.compile(r"[\u1200-\u137f]")
@@ -160,6 +161,8 @@ class Told:
                 ways.add(heard.by)
                 if known and not again and not fits:
                     continue
+            if heard.kind == NEW_ORDER:
+                self._says_how_much(person, heard, code)
             if not fits:
                 self._wrong(
                     f"{person.name} was told {heard.kind} of {code} by {heard.by} once too often"
@@ -169,6 +172,21 @@ class Told:
             # room in the day's share of emails, and the second went out hours later.
             fits[-1].got.append(heard.by)
         self.open = [one for one in self.open if not one.got and not self._settled(one)]
+
+    def _says_how_much(self, person: Person, heard: Heard, code: str) -> None:
+        """The message of a new order says how many pieces, or how many kilos and pieces (D-215)."""
+        if "በጠቅላላ፦" not in heard.text and "n all: " not in heard.text:
+            return  # an email names it in its own way
+        part = next(p for p in self.book.parts if p.code == code and person in p.shop.people)
+        each = [(line.pieces, line.good.unit) for line in part.lines]
+        if all(unit == "piece" for _, unit in each):
+            many = sum(pieces for pieces, _ in each)
+            words = f"በጠቅላላ፦ {many} ፍሬ" if person.language == "am" else f"Pieces in all: {many}"
+        else:
+            words = f"በጠቅላላ፦ {how_much(each, 'am')}" if person.language == "am" else f"In all: {how_much(each, 'en')}"  # fmt: skip
+        self.compare._same(
+            f"news: how much {person.name} reads of {code}", words in heard.text, True
+        )
 
     def _says_when_it_answers(self, person: Person, heard: Heard, code: str) -> None:
         """Whoever ordered while the shop was closed reads that it is, and when it opens (D-171)."""

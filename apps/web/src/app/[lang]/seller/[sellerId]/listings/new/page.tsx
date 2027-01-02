@@ -59,7 +59,7 @@ export default async function NewListingPage({ params, searchParams }: PageProps
         said={found(sends)}
         photosAtMost={rules.data?.photos_at_most}
         categories={flattenCategories(found(tree)).map((c) => ({ id: c.id, label: c.label }))}
-        t={{ listings: l, banned: t.banned, condition: t.condition, sizes: t.sizes, posts: pasteWords(t.posts), apiErrors: listingErrors(t), digital: listingDigitalWords(t.digital), sending: goesWords(t.sending) }}
+        t={{ listings: l, banned: t.banned, condition: t.condition, sizes: t.sizes, posts: pasteWords(t.posts), apiErrors: listingErrors(t), digital: listingDigitalWords(t.digital), units: t.units, sending: goesWords(t.sending) }}
       />
     </div>
   );

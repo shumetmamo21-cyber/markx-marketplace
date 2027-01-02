@@ -98,6 +98,14 @@ the checks actually printed.
 
 ---
 
+# Part 215 — A buyer may order what the shop has (2 January 2027, D-215)
+
+Part 2 of the founder's request of 2 January 2027. Branch `claude/vigilant-davinci-l6yr4f-part2`. **Migration 0086. Nothing deployed.**
+
+**For the founder, in plain words:** in "Settings" stand the four numbers for somebody whose number nobody has confirmed (five, ten, 50,000 birr, one open order) and the one for somebody new who has (200,000 birr). A shop chooses beside the price what it sells by; under "Offers" it says how many one order may take.
+
+**For the next engineer:** what somebody may order is worked out in one place, `limits.room`, for the order itself and for `GET /checkout/room`, which the page of a product and the cart ask. A number of pieces is never shown without its unit: `lib/units.ts` in the website (`times`, `howMany`, `priced`), `catalog/units.py` in the API, and `orders/amounts.py` for how much an order is of. The checkouts carry no words of units while everything in the cart is sold by the piece (`unitWords`). `AddToCart` is the button alone; where the buyer says how many it is `BuyMany`. The small number on the cart comes from `units.things`. In the play `play/units.py` has its own words, so that MarkX's are laid beside them.
+
 # Part 214 — Room in the checks (2 January 2027, D-214)
 
 Part 1 of the founder's request of 2 January 2027. Branch `claude/vigilant-davinci-l6yr4f`. **Nothing deployed. No migration.** Details and the minutes: `docs/DECISIONS.md`, D-214.

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.kept import news as kept_news
 from markx.notifications import texts
-from markx.orders import last_days, service
+from markx.orders import last_days, limits, service
 from markx.orders.models import KeptOrderNews, Order
 from markx.worker import outbox
 from tests import telegram_play
@@ -128,9 +128,13 @@ def test_connecting_telegram_confirms_no_number_and_signing_in_with_it_does(
     _connect_telegram(client)
     older(db, client, 31)
     assert orders(bazaar, who).status_code == 201
-    for lang, words in (("en", "signed in with it once"), ("am", "አንድ ጊዜ በቴሌግራም ሲገቡ")):
+    for lang in ("en", "am"):
         refused = orders(bazaar, who, lang)
         assert error_code(refused) == "new_buyer_too_many_open_orders"
-        assert words in refused.json()["error"]["details"]["words"][-1]
+        # With the one press for it since D-215, and the handover that ends it for good.
+        details = refused.json()["error"]["details"]
+        assert limits.WORDS["confirm_orders"][lang].format(orders=3) in details["words"]
+        assert details["words"][-1] == limits.WORDS["once_known"][lang]
+        assert details["confirm"]["button"] == limits.STEPS["button"][lang]
     telegram_play.sign_in(ApiClient(ip="198.51.100.80"), TG, TG_PHONE)
     assert orders(bazaar, who).status_code == 201

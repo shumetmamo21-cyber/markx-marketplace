@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import Field, StringConstraints, model_validator
 
+from markx.catalog.units import UnitCode
 from markx.core.schemas import ApiModel, IdempotencyKey, PhoneText, ShortText
 from markx.delivery.schemas import PlaceName
 from markx.offers.schemas import RankedOfferOut
@@ -45,9 +46,12 @@ class ReorderLineOut(ApiModel):
     title_lang: Literal["am", "en"] | None
     variant_label: str
     quantity: int
+    # Pieces, or kilos and so on (D-215).
+    unit: UnitCode
     unit_price_santim: int
     # What the order paid for one; shown beside today's price, never charged.
     paid_unit_price_santim: int
+    paid_unit: UnitCode
 
 
 class ReorderMissingOut(ApiModel):
@@ -110,12 +114,18 @@ class CartItemOut(ApiModel):
     condition: str
     warranty_months: int
     quantity: int
+    # What one of it is: a piece, a kilo and so on (D-215).
+    unit: UnitCode
     price_santim: int
     # What the buyer saw when the line was added or last accepted.
     price_seen_santim: int
+    unit_seen: UnitCode
     price_changed: bool
     line_total_santim: int
+    # "In stock", and five at most; where the line wants more than there are, how many there are (D-215).
     available: int
+    # How many the shop gives in one order at most, all sizes together; null: as many as it has.
+    most_per_order: int | None
     # Made to order (D-114): the days the shop needs, and the buyer's words.
     made_to_order_days: int | None = None
     note: str | None = None
@@ -372,10 +382,22 @@ class GuestOrderOut(ApiModel):
     tracking_expires_at: datetime
 
 
-class NumberIn(ApiModel):
-    """The phone number of the order that is about to be placed (D-208)."""
+class AmountOut(ApiModel):
+    quantity: int
+    unit: UnitCode
 
-    phone: PhoneText
+
+class NumberIn(ApiModel):
+    """The phone number of the order that is about to be placed (D-208); none before anything is typed
+    (D-215)."""
+
+    phone: PhoneText | None = None
+
+
+class NumberLinkIn(NumberIn):
+    again: bool = Field(
+        default=False, description="The link of before did not work: a new one, and that one ends."
+    )
 
 
 class NumberLinkOut(ApiModel):
@@ -386,6 +408,38 @@ class NumberLinkOut(ApiModel):
 
 class NumberStandingOut(ApiModel):
     state: Literal["none", "waiting", "confirmed", "another_number"]
+    # Of a number that was not typed here: how it ends (D-215).
+    ending: str | None = None
+
+
+class ConfirmWordsOut(ApiModel):
+    """The words of the way to confirm a number in Telegram, as a refusal has them (`orders/limits.py`)."""
+
+    phone: str | None
+    button: str
+    waiting: str
+    asking: str
+    confirmed: str
+    confirmed_before: str
+    another: str
+    failed: str
+
+
+class RoomOut(ApiModel):
+    """What somebody may order, before anything is typed (D-215)."""
+
+    # How the number ends that was confirmed in this browser.
+    confirmed_ending: str | None
+    # Null: as many as the shop has.
+    pieces_of_product: int | None
+    pieces_of_shop: int | None
+    at_most_santim: int
+    open_orders_at_most: int
+    # Why what stands on the page is more than that, and what to do; empty: it is not.
+    words: list[str]
+    confirm: ConfirmWordsOut | None
+    # Which number has to stand in the order, where one is confirmed.
+    confirmed: str | None
 
 
 class GuestCheckoutTermsOut(ApiModel):
@@ -406,6 +460,7 @@ class QuoteItemOut(ApiModel):
     product_name: str
     variant_label: str
     quantity: int
+    unit: UnitCode
     made_to_order_days: int | None
     # What the buyer asks the shop for with an item made to order (D-114).
     note: str | None
@@ -476,6 +531,8 @@ class OrderItemOut(ApiModel):
     warranty_months: int
     unit_price_santim: int
     quantity: int
+    # As it was sold when the order was placed (D-215).
+    unit: UnitCode
     line_total_santim: int
     # Made to order (D-114): the days the shop said it needs, and what the
     # buyer asked for, both as they were when the order was placed.
@@ -994,6 +1051,8 @@ class DeskOrderOut(ApiModel):
     store_name: str
     shop_phone: str
     pieces: int
+    # The same for each kind of it, where not all is sold by the piece (D-215).
+    amounts: list[AmountOut]
     total_santim: int
     # Of these, the delivery (D-180): the goods cost the rest.
     delivery_fee_santim: int

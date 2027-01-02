@@ -497,8 +497,8 @@ def what_it_says(
     names = delivery._product_names(db, notification, user)
     if names:
         params[texts.PRODUCTS_PARAM] = names  # as in Telegram (F-26)
-        params[texts.PIECES_PARAM] = products.pieces_of(
-            db, uuid.UUID(str(params["seller_order_id"]))
+        params[texts.PIECES_PARAM] = products.in_all(
+            db, uuid.UUID(str(params["seller_order_id"])), user.language
         )
     shop = whose_part.shop_of(db, notification.template, params)
     if shop:

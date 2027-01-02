@@ -3862,7 +3862,8 @@ export interface paths {
         /**
          * Confirm The Number
          * @description A link to the bot, where the person confirms the phone number of this order with Telegram's own
-         *     button (D-208). No account is made, found or changed.
+         *     button (D-208). Without a number: the own one, before anything is typed (D-215). No account is made,
+         *     found or changed.
          */
         post: operations["confirm_the_number_api_v1_checkout_number_post"];
         delete?: never;
@@ -3883,7 +3884,8 @@ export interface paths {
         /**
          * How The Number Stands
          * @description For the page that waits: `waiting`, `confirmed`, `another_number` (Telegram has another one
-         *     than the order), or `none`. Only the browser that asked learns it.
+         *     than the order), or `none`. Only the browser that asked learns it; of a number that was not typed
+         *     here it learns the last four digits (D-215).
          */
         post: operations["how_the_number_stands_api_v1_checkout_number_standing_post"];
         delete?: never;
@@ -3908,6 +3910,28 @@ export interface paths {
          *     `lang`.
          */
         post: operations["quote_checkout_api_v1_checkout_quote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/checkout/room": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What May Be Ordered
+         * @description Before anything is typed (D-215): what this person may order, and, where what stands on the page is
+         *     more, why, and the way to confirm the own number in Telegram. With `offer_id`: so many of that one;
+         *     without: what is in the cart.
+         */
+        get: operations["what_may_be_ordered_api_v1_checkout_room_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8581,6 +8605,8 @@ export interface components {
             is_default: boolean;
             /** Made To Order Days */
             made_to_order_days?: number | null;
+            /** Most Per Order */
+            most_per_order: number | null;
             /** Offers Shop Collection */
             offers_shop_collection: boolean;
             opening?: components["schemas"]["OpeningOut"] | null;
@@ -8624,6 +8650,11 @@ export interface components {
             /** Town Name En */
             town_name_en: string;
             /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
+            /**
              * Variant Id
              * Format: uuid
              */
@@ -8646,6 +8677,16 @@ export interface components {
             order_item_id: string;
             /** Quantity */
             quantity: number;
+        };
+        /** AmountOut */
+        AmountOut: {
+            /** Quantity */
+            quantity: number;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
         };
         /** AnswerIn */
         AnswerIn: {
@@ -9879,6 +9920,12 @@ export interface components {
              * @default true
              */
             takes_orders: boolean;
+            /**
+             * Unit
+             * @default piece
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Variant Id */
             variant_id: string | null;
         };
@@ -9936,6 +9983,8 @@ export interface components {
             line_total_santim: number;
             /** Made To Order Days */
             made_to_order_days?: number | null;
+            /** Most Per Order */
+            most_per_order: number | null;
             /** Note */
             note?: string | null;
             /**
@@ -9964,6 +10013,16 @@ export interface components {
             stops_delivery: boolean;
             /** Thumb Url */
             thumb_url: string | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
+            /**
+             * Unit Seen
+             * @enum {string}
+             */
+            unit_seen: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Variant Attributes */
             variant_attributes: {
                 [key: string]: unknown;
@@ -10245,6 +10304,28 @@ export interface components {
         ConfirmIn: {
             /** Ready By */
             ready_by?: string | null;
+        };
+        /**
+         * ConfirmWordsOut
+         * @description The words of the way to confirm a number in Telegram, as a refusal has them (`orders/limits.py`).
+         */
+        ConfirmWordsOut: {
+            /** Another */
+            another: string;
+            /** Asking */
+            asking: string;
+            /** Button */
+            button: string;
+            /** Confirmed */
+            confirmed: string;
+            /** Confirmed Before */
+            confirmed_before: string;
+            /** Failed */
+            failed: string;
+            /** Phone */
+            phone: string | null;
+            /** Waiting */
+            waiting: string;
         };
         /**
          * ConversationOut
@@ -10539,6 +10620,8 @@ export interface components {
         DeskOrderOut: {
             /** Accepted At */
             accepted_at: string | null;
+            /** Amounts */
+            amounts: components["schemas"]["AmountOut"][];
             /** Answer Until */
             answer_until: string | null;
             /**
@@ -10834,6 +10917,8 @@ export interface components {
             sizes?: string[] | null;
             /** Title */
             title?: string | null;
+            /** Unit */
+            unit?: ("piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre") | null;
         };
         /** DraftOut */
         DraftOut: {
@@ -11635,6 +11720,11 @@ export interface components {
             store_name: string;
             /** Store Slug */
             store_slug: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Variant Label */
             variant_label: string;
         };
@@ -11673,6 +11763,10 @@ export interface components {
             cancellation_pause_hours: number;
             /** Cancellations Before Pause */
             cancellations_before_pause: number;
+            /** Confirmed Open Orders */
+            confirmed_open_orders: number;
+            /** Confirmed Order At Most Santim */
+            confirmed_order_at_most_santim: number;
             /**
              * Delivery At Most Santim
              * @description The highest price that a shop may ask for a delivery (D-180).
@@ -11722,6 +11816,10 @@ export interface components {
             guest_open_orders: number;
             /** Guest Order At Most Santim */
             guest_order_at_most_santim: number;
+            /** Guest Pieces Of Product */
+            guest_pieces_of_product: number;
+            /** Guest Pieces Of Shop */
+            guest_pieces_of_shop: number;
             /** Guests May Collect */
             guests_may_collect: boolean;
             /** Guests May Order */
@@ -12289,6 +12387,8 @@ export interface components {
             title_am?: string | null;
             /** Title En */
             title_en?: string | null;
+            /** Unit */
+            unit?: ("piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre") | null;
         };
         /** LostOrderIn */
         LostOrderIn: {
@@ -12788,11 +12888,23 @@ export interface components {
         };
         /**
          * NumberIn
-         * @description The phone number of the order that is about to be placed (D-208).
+         * @description The phone number of the order that is about to be placed (D-208); none before anything is typed
+         *     (D-215).
          */
         NumberIn: {
             /** Phone */
-            phone: string;
+            phone?: string | null;
+        };
+        /** NumberLinkIn */
+        NumberLinkIn: {
+            /**
+             * Again
+             * @description The link of before did not work: a new one, and that one ends.
+             * @default false
+             */
+            again: boolean;
+            /** Phone */
+            phone?: string | null;
         };
         /** NumberLinkOut */
         NumberLinkOut: {
@@ -12806,6 +12918,8 @@ export interface components {
         };
         /** NumberStandingOut */
         NumberStandingOut: {
+            /** Ending */
+            ending?: string | null;
             /**
              * State
              * @enum {string}
@@ -12835,6 +12949,8 @@ export interface components {
              * @default 2
              */
             low_stock_threshold: number;
+            /** Most Per Order */
+            most_per_order?: number | null;
             /**
              * Offers Shop Collection
              * @default true
@@ -12883,6 +12999,8 @@ export interface components {
             delivers_by_partner_courier?: boolean | null;
             /** Delivers By Seller Rider */
             delivers_by_seller_rider?: boolean | null;
+            /** Most Per Order */
+            most_per_order?: number | null;
             /** Offers Shop Collection */
             offers_shop_collection?: boolean | null;
             /** Own Town Only */
@@ -13100,6 +13218,11 @@ export interface components {
             thumb_url: string | null;
             /** Title */
             title: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Unit Price Santim */
             unit_price_santim: number;
             /** Variant Label */
@@ -13267,6 +13390,11 @@ export interface components {
             sizes: string[];
             /** Title */
             title: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
         };
         /**
          * PayToOut
@@ -13716,6 +13844,11 @@ export interface components {
             state: "draft" | "wanted";
             /** Title */
             title: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Words */
             words: string;
         };
@@ -13781,6 +13914,11 @@ export interface components {
              * Format: date
              */
             to_day: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Variant Id */
             variant_id: string | null;
         };
@@ -13833,6 +13971,8 @@ export interface components {
             in_the_same_town: boolean;
             /** Made To Order Days */
             made_to_order_days?: number | null;
+            /** Most Per Order */
+            most_per_order: number | null;
             /** Offers Shop Collection */
             offers_shop_collection: boolean;
             opening?: components["schemas"]["OpeningOut"] | null;
@@ -13879,6 +14019,11 @@ export interface components {
             town_name_am: string;
             /** Town Name En */
             town_name_en: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Variant Attributes */
             variant_attributes: {
                 [key: string]: unknown;
@@ -14319,6 +14464,12 @@ export interface components {
             specs: components["schemas"]["SpecOut"][];
             /** Status */
             status: string;
+            /**
+             * Unit
+             * @default piece
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Variants */
             variants: components["schemas"]["VariantOut"][];
         };
@@ -14628,6 +14779,11 @@ export interface components {
             product_name: string;
             /** Quantity */
             quantity: number;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Variant Label */
             variant_label: string;
         };
@@ -14697,6 +14853,8 @@ export interface components {
             is_default: boolean;
             /** Made To Order Days */
             made_to_order_days?: number | null;
+            /** Most Per Order */
+            most_per_order: number | null;
             /** Offers Shop Collection */
             offers_shop_collection: boolean;
             opening?: components["schemas"]["OpeningOut"] | null;
@@ -14737,6 +14895,11 @@ export interface components {
             town_name_am: string;
             /** Town Name En */
             town_name_en: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /**
              * Variant Id
              * Format: uuid
@@ -15177,6 +15340,11 @@ export interface components {
              * Format: uuid
              */
             offer_id: string;
+            /**
+             * Paid Unit
+             * @enum {string}
+             */
+            paid_unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Paid Unit Price Santim */
             paid_unit_price_santim: number;
             /** Quantity */
@@ -15185,6 +15353,11 @@ export interface components {
             title: string;
             /** Title Lang */
             title_lang: ("am" | "en") | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Unit Price Santim */
             unit_price_santim: number;
             /** Variant Label */
@@ -15493,6 +15666,11 @@ export interface components {
             quantity: number;
             /** Title */
             title: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Variant Label */
             variant_label: string;
         };
@@ -15551,6 +15729,27 @@ export interface components {
              * @enum {string}
              */
             state: "open" | "handed_over" | "not_delivered" | "over";
+        };
+        /**
+         * RoomOut
+         * @description What somebody may order, before anything is typed (D-215).
+         */
+        RoomOut: {
+            /** At Most Santim */
+            at_most_santim: number;
+            confirm: components["schemas"]["ConfirmWordsOut"] | null;
+            /** Confirmed */
+            confirmed: string | null;
+            /** Confirmed Ending */
+            confirmed_ending: string | null;
+            /** Open Orders At Most */
+            open_orders_at_most: number;
+            /** Pieces Of Product */
+            pieces_of_product: number | null;
+            /** Pieces Of Shop */
+            pieces_of_shop: number | null;
+            /** Words */
+            words: string[];
         };
         /** RuleAcceptIn */
         RuleAcceptIn: {
@@ -15928,6 +16127,8 @@ export interface components {
             handmade: boolean;
             /** Made To Order Days */
             made_to_order_days: number | null;
+            /** Most Per Order */
+            most_per_order: number | null;
             /**
              * Offer Id
              * Format: uuid
@@ -15971,6 +16172,11 @@ export interface components {
             title_am: string;
             /** Title En */
             title_en: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Warranty Months */
             warranty_months: number;
             /** Warranty Note */
@@ -16029,6 +16235,11 @@ export interface components {
             thumb_url: string | null;
             /** Title */
             title: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
         };
         /** SellerMembershipOut */
         SellerMembershipOut: {
@@ -16099,6 +16310,8 @@ export interface components {
             made_to_order_days?: number | null;
             /** Model Code */
             model_code: string | null;
+            /** Most Per Order */
+            most_per_order: number | null;
             /** Movements */
             movements: components["schemas"]["MovementOut"][];
             /** Needs Confirmation */
@@ -16153,6 +16366,11 @@ export interface components {
             stock_confirmed_at: string;
             /** Thumb Url */
             thumb_url: string | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Variant Attributes */
             variant_attributes: {
                 [key: string]: unknown;
@@ -16214,6 +16432,8 @@ export interface components {
             made_to_order_days?: number | null;
             /** Model Code */
             model_code: string | null;
+            /** Most Per Order */
+            most_per_order: number | null;
             /** Needs Confirmation */
             needs_confirmation: boolean;
             /** Offers Shop Collection */
@@ -16264,6 +16484,11 @@ export interface components {
             stock_confirmed_at: string;
             /** Thumb Url */
             thumb_url: string | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Variant Attributes */
             variant_attributes: {
                 [key: string]: unknown;
@@ -17215,6 +17440,11 @@ export interface components {
             thumb_url: string | null;
             /** Title */
             title: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
         };
         /**
          * StaffLostIn
@@ -17318,6 +17548,12 @@ export interface components {
             specs: components["schemas"]["SpecOut"][];
             /** Status */
             status: string;
+            /**
+             * Unit
+             * @default piece
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Variants */
             variants: components["schemas"]["VariantOut"][];
         };
@@ -25349,7 +25585,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NumberIn"];
+                "application/json": components["schemas"]["NumberLinkIn"];
             };
         };
         responses: {
@@ -25428,6 +25664,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    what_may_be_ordered_api_v1_checkout_room_get: {
+        parameters: {
+            query?: {
+                offer_id?: string | null;
+                quantity?: number;
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomOut"];
                 };
             };
             /** @description Validation Error */

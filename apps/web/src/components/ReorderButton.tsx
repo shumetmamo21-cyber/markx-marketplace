@@ -10,6 +10,7 @@ import { recountCart } from "@/lib/cart-count";
 import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { BUTTON, BUTTON_QUIET, CARD } from "@/lib/ui";
+import { priced, type UnitWords } from "@/lib/units";
 
 import { PageLink } from "./PageLink";
 import { ProblemNotice } from "./Resilience";
@@ -23,11 +24,14 @@ export const named = (words: string, line: { title: string; title_lang: string |
   return <>{before}<span lang={line.title_lang ?? undefined}>{line.title}</span>{after}</>;
 };
 
+/** At what was paid, and for the same: three pieces of then are no three kilos (D-215). */
+export const sameAsPaid = (line: Reorder["added"][number]) => line.unit_price_santim === line.paid_unit_price_santim && line.unit === line.paid_unit;
+
 // Order again in one tap (blueprint C-19; D-106). The API puts the order's
 // items back in the cart at today's prices and says what it could not; the
 // cart re-checks everything as always. When every item went in, the buyer
 // lands on the cart at once; otherwise this says what changed first.
-export function ReorderButton({ orderId, lang, t }: { orderId: string; lang: Locale; t: Text }) {
+export function ReorderButton({ orderId, lang, t, units }: { orderId: string; lang: Locale; t: Text; /** All of them: a shop may sell it by another one now. */ units: UnitWords }) {
   const router = useRouter();
   const { busy, act } = useActing({ reads: false });
   // Also until the cart has come: another tap would put everything in again.
@@ -47,12 +51,12 @@ export function ReorderButton({ orderId, lang, t }: { orderId: string; lang: Loc
       return false;
     }
     void recountCart();
-    if (data.missing.length === 0 && data.added.every((line) => line.unit_price_santim === line.paid_unit_price_santim)) router.push(cart);
+    if (data.missing.length === 0 && data.added.every(sameAsPaid)) router.push(cart);
     else setResult(data);
     return true;
   });
   if (result) {
-    const changed = result.added.filter((line) => line.unit_price_santim !== line.paid_unit_price_santim);
+    const changed = result.added.filter((line) => !sameAsPaid(line));
     return (
       <div role="status" className={`${CARD} space-y-2 p-4 text-sm`}>
         {result.added.length ? <p className="font-semibold">{fill(t.reorderDone, { count: result.added.length })}</p> : null}
@@ -60,7 +64,7 @@ export function ReorderButton({ orderId, lang, t }: { orderId: string; lang: Loc
           <ul className="list-disc space-y-1 pl-5">
             {changed.map((line) => (
               <li key={line.offer_id}>
-                {named(fill(t.reorderPriceChanged, { now: formatPrice(line.unit_price_santim, lang), paid: formatPrice(line.paid_unit_price_santim, lang) }), line)}
+                {named(fill(t.reorderPriceChanged, { now: priced(formatPrice(line.unit_price_santim, lang), line.unit, units), paid: priced(formatPrice(line.paid_unit_price_santim, lang), line.paid_unit, units) }), line)}
               </li>
             ))}
           </ul>

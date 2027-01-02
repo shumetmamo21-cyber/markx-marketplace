@@ -85,6 +85,7 @@ class Good:
     stays: bool = False  # only in the shop's own town (D-180)
     size: str = ""  # one of several sizes of the product (D-209), each with its own pieces
     own_price: bool = False  # it keeps its price when the price of all changes
+    unit: str = "piece"  # what one of it is (D-215)
 
     @property
     def line(self) -> str:

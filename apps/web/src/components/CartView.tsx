@@ -7,8 +7,9 @@ import { useActing } from "@/lib/acting";
 import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { productAddress } from "@/lib/browse";
-import { itemsIn, tellCartCount } from "@/lib/cart-count";
-import { itemNeeds } from "@/lib/cart-words";
+import { tellCartCount } from "@/lib/cart-count";
+import { itemsIn } from "@/lib/cart-items";
+import { needsInTheCart } from "@/lib/cart-says";
 import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { howLong } from "@/lib/how-long";
@@ -16,6 +17,7 @@ import { SHOP, TRUCK } from "@/lib/icons";
 import { type MyPlace, placeName } from "@/lib/my-place";
 import { cleanNote, NOTE_MAX_CHARS } from "@/lib/note";
 import { AREA, BUTTON, BUTTON_QUIET, CARD, HEADING } from "@/lib/ui";
+import { priced, unitWord, type UnitWords } from "@/lib/units";
 import { langOf } from "@/lib/words-lang";
 
 import { DigitalBuyerSteps } from "./DigitalSteps";
@@ -25,6 +27,8 @@ import { Note } from "./Note";
 import { OpeningLine } from "./OpeningLine";
 import { PageLink } from "./PageLink";
 import { ProductThumb } from "./ProductThumb";
+import { QuantityField } from "./QuantityField";
+import { type Room, RoomNotice } from "./RoomNotice";
 import { ProblemNotice } from "./Resilience";
 import { isStopped, StopsDelivery } from "./StopsDelivery";
 
@@ -61,7 +65,7 @@ function GroupDelivery({ group, place, lang, t, time }: { group: Cart["groups"][
 // stay at the bottom of a phone's screen (`.buy-bar`), and beside the cards on
 // a wide one (D-124). `empty`: what the page says while nothing is in it. `place`:
 // where the goods should go, once the buyer has said it (D-180).
-export function CartView({ lang, t, conditions, digital, opening, time, place = null, newBuyers, empty }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; digital: Messages["digital"]; opening: Messages["opening"]; time: Messages["time"]; place?: MyPlace | null; /** The most that somebody new may order for, and the words about it (D-212). */ newBuyers?: { most: number; words: string }; empty: ReactNode }) {
+export function CartView({ lang, t, conditions, digital, opening, time, place = null, units, empty }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; digital: Messages["digital"]; opening: Messages["opening"]; time: Messages["time"]; place?: MyPlace | null; units: UnitWords; empty: ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null);
   // The code of a failed read ("" while none): the cart cannot be shown.
   const [failed, setFailed] = useState("");
@@ -87,6 +91,20 @@ export function CartView({ lang, t, conditions, digital, opening, time, place = 
       setCart(data);
     }
   }, [read]);
+
+  // What this person may order, and the way to more (D-215): asked anew with every change here.
+  const [room, setRoom] = useState<Room | null>(null);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (!cart) return;
+    let here = true;
+    void browserApi.GET("/api/v1/checkout/room", { params: { query: { lang } } }).then(({ data }) => {
+      if (here && data) setRoom(data);
+    });
+    return () => {
+      here = false;
+    };
+  }, [cart, lang, round]);
 
   // The number on the header's cart follows every reading and change here.
   useEffect(() => {
@@ -180,7 +198,7 @@ export function CartView({ lang, t, conditions, digital, opening, time, place = 
         <p className="text-sm text-slate">
           {[item.variant_label, item.condition in conditions ? conditions[item.condition as keyof typeof conditions] : item.condition].filter(Boolean).join(" · ")}
         </p>
-        {itemNeeds({ cart: t, digital }, item, lang).map((words) => <p key={words} className="text-sm font-semibold text-clay">{words}</p>)}
+        {needsInTheCart({ cart: t, digital, units }, item, lang).map((words) => <p key={words} className="text-sm font-semibold text-clay">{words}</p>)}
         {item.digital_delivery ? <p className="text-sm font-semibold text-pine">{digital[`badge_${item.digital_delivery}`]}</p> : null}
         {item.made_to_order_days != null ? (
           // Made to order (D-114): the buyer's words for the shop, changed here too.
@@ -206,24 +224,7 @@ export function CartView({ lang, t, conditions, digital, opening, time, place = 
             // A digital item is bought one copy at a time (D-115).
             <span className="text-sm">{digital.oneCopy}</span>
           ) : (
-            <label className="flex items-center gap-2 text-sm">
-              <span className="sr-only">{t.quantity}</span>
-              <select
-                aria-describedby={`item-${item.offer_id}`}
-                value={item.quantity}
-                disabled={busy}
-                onChange={(event) => {
-                  // Read now: by the time of a "try again" it shows the old one.
-                  const quantity = Number(event.target.value);
-                  void change(() => put(item, { quantity }));
-                }}
-                className="min-h-12 rounded-card border border-line bg-white px-3"
-              >
-                {Array.from({ length: Math.max(item.quantity, Math.min(item.available, 20)) }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
-            </label>
+            <QuantityField value={item.quantity} busy={busy} describedBy={`item-${item.offer_id}`} unit={unitWord(item.quantity, item.unit, units)} onPick={(quantity) => void change(() => put(item, { quantity }))} t={t} />
           )}
           <button
             type="button"
@@ -236,7 +237,7 @@ export function CartView({ lang, t, conditions, digital, opening, time, place = 
           </button>
           <p className="ml-auto text-right">
             <span className="price block text-lg">{formatPrice(item.line_total_santim, lang)}</span>
-            {item.quantity > 1 ? <span className="price block text-sm text-slate">{fill(t.each, { price: formatPrice(item.price_santim, lang) })}</span> : null}
+            {item.unit !== "piece" || item.quantity > 1 ? <span className="price block text-sm text-slate">{item.unit === "piece" ? fill(t.each, { price: formatPrice(item.price_santim, lang) }) : priced(formatPrice(item.price_santim, lang), item.unit, units)}</span> : null}
           </p>
         </div>
       </div>
@@ -288,6 +289,7 @@ export function CartView({ lang, t, conditions, digital, opening, time, place = 
               <ul>{group.items.map(row)}</ul>
             </section>
           ))}
+          <RoomNotice id="confirm" room={room} onConfirmed={() => setRound((n) => n + 1)} />
           {cart.is_digital ? <DigitalBuyerSteps t={digital} /> : onTop ? <p className="text-sm text-slate lg:hidden">{onTop}</p> : null}
         </div>
         <div className="buy-bar flex flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:sticky lg:top-24 lg:block lg:space-y-3 lg:rounded-card lg:border lg:border-line lg:bg-white lg:p-4 lg:shadow-card">
@@ -297,7 +299,6 @@ export function CartView({ lang, t, conditions, digital, opening, time, place = 
             <span className="price block whitespace-nowrap text-lg">{formatPrice(cart.items_total_santim, lang)}</span>
           </p>
           {onTop ? <p className="text-sm text-slate max-lg:hidden">{onTop}</p> : null}
-          {newBuyers && cart.items_total_santim >= newBuyers.most ? <p className="basis-full text-sm" data-above-new-buyers="">{newBuyers.words}</p> : null}
           {cart.can_check_out ? (
             <PageLink href={`/${lang}/checkout`} onClick={checkOut} className={`${BUTTON} text-center max-lg:px-4 lg:w-full`}>{t.checkout}</PageLink>
           ) : (

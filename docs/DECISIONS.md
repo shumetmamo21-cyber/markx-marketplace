@@ -19674,3 +19674,58 @@ None checks less than before.
 ### 6. New tests
 
 `tests/api/test_d214_a_photo_that_went.py` (1): the right link after the draft became a product, another person's link, and a changed one. `tests/api/test_d214_another_size_kept_in_the_shop.py` (1). `tests/unit/test_d214_the_rehearsal_in_pieces.py` (13): the guard with a piece that is missing, a check that nobody came to, one that failed, one that was stopped; the real script, that nothing in it checks outside of a piece; and the workflow.
+
+## D-215 A buyer may order what the shop has (the founder's request of 2 January 2027, part 2)
+
+**Asked for by the founder on 2 January 2027,** as part 2 of four and a last check; the founder's decisions stand in D-214, section 0. Branch `claude/vigilant-davinci-l6yr4f-part2`. **Changes** P-099-3, P-099-4, P-108-2, P-108-3 (limits for new buyers), D-119 (an account without a confirmed number), D-208 (the number that Telegram confirms), D-210 (the reader of posts). **Migration 0086,** which only adds and widens; like all others there is no way back. **Nothing deployed.**
+
+### 1. What there was
+
+Nobody could order more than five pieces of one product, or ten of one shop, before the shop had answered: not six chairs, not twelve glasses, not ten kilos of coffee. The cart let people choose up to 20, and the refusal came at the last press. Whoever was new could order for 50,000 birr and have one order open at a time, also with a number that Telegram had confirmed. And everything was sold by the piece.
+
+### 2. What changed
+
+- **Whoever has confirmed the own phone number in Telegram,** with the account or with one press for this order, orders as many pieces as the shop has; while they are new for up to 200,000 birr (`risk.confirmed_max_order_value_santim`), and with three open orders at a time, like everybody else. An account that MarkX already knows (D-183) may do so up to the sum that holds for everybody.
+- **For a number that nobody has confirmed the limits stay:** five of one product, ten of one shop, 50,000 birr, one open order.
+- **It is said before anything is typed.** `GET /checkout/room` answers, for so many of one product or for what is in the cart, what this person may order, and where it is too much: why, the one button that confirms the number, and how to order without Telegram. The product's page and the cart show it; both checkouts, which have no room for the button, lead to it. The order itself is checked by the same numbers (`orders/limits.py`, `Room`), and its refusals say the same.
+- **The number is confirmed before it is typed.** The link to the bot needs no number any more; the page then says how the confirmed one ends, and only that, because somebody else may have sent the link. An order takes it through when the same number stands in it. Until then every other number that is typed in that browser is counted (P-215-7). A page that is opened again shows the same link for a quarter of an hour: to look at pages uses nothing up, and a link that is open in Telegram stays good.
+- **One line takes up to 999,** and the number is typed or changed with a press. What is more than there are lies in the cart, and the cart says how many there are. That number is said only to whoever wants more.
+- **A shop says how many one order may take at most** (`offers.most_per_order`), beside price and stock on its list. All sizes of a product count together. It holds for everybody, also for an order that was put together before.
+- **A shop says what it sells by:** piece, pair, pack, kilo, quintal, litre or metre (`products.unit`). The price says it on every page, in the price list, in the bot and in the drafts of posts; the cart, the order, the message of a new order, the rider's page, the staff's list, the export (a new last column, `ordered`) and a problem say "3 kilos". Kilos and pieces are never added up. An order keeps what its goods were sold by. A cart from before is asked again when the same price is for something else, "Order again" says it before the cart, and the history of its prices begins anew with the unit (`products.unit_since`).
+- **The reader of posts** takes "1 ኪሎ 900 ብር", "በሜትር 450 ብር" and "900 birr per kg" where it stands right at the price and nothing else does. "1 kg", "ለ1 ኪሎ" and "one litre" may also be what a thing weighs or holds: they count where the first words of the post, and those nearest to it, end with goods that are sold so ("የተቆላ ቡና", "olive oil"), or say nothing else; "የቻርጅ ገመድ 1 ሜትር" is asked about. "25 ኪሎ ጆንያ 400 ብር" and two prices are asked about as before.
+- **The played market** has shops that sell by the kilo, the metre and so on, and buyers who order 6 to 40 of something; some of them confirm their number for it. The book works out every sum, and what the message, the export and the price list have to say.
+- **Two old faults were found on the way.** Words that name what is wrong at a field (D-211) come from the server with the first mistake; on a slow connection they stood at a price that had been put right meanwhile, and went with the next tap, which then landed beside its button. They are not said any more where something else stands in the field. And an order of something digital (D-115) takes the number that was confirmed in this browser, as every other.
+- **Room was made** before anything was added: the form for a new product carried the whole calendar for the sake of one number (1.3 KB), the checkouts carried words that only the cart says.
+
+### 3. PROVISIONAL values
+
+| | Value | Why |
+| --- | --- | --- |
+| P-215-1 | Only a shop's own goods have a unit; what one of a product of the shared catalogue is, the catalogue says | Two shops that sell the same product by different units could not be compared |
+| P-215-2 | One line takes at most 999 | Three digits; a larger order is agreed on in two |
+| P-215-3 | The small number on the cart counts a line that is weighed or measured as one thing | Twelve kilos of coffee are not twelve things in a cart |
+| P-215-4 | How many there are is said only to whoever asks for more than there are | They order what the shop has; nobody else has to know how much lies there (D-029) |
+| P-215-5 | Of a number that was confirmed before it was typed the page says the last four digits | Whoever sent the link to somebody else would learn that person's number |
+| P-215-6 | A number that was confirmed in this browser also holds for a digital order, which has no number on it | Nobody is brought anything; the proof is the same |
+| P-215-7 | Of a number that was confirmed before it was typed, four others may be typed first; with the fifth the proof ends | Whoever knows the last four digits must not find out the rest by trying; an honest buyer mistypes once or twice, and then confirms with one press again |
+
+### 4. Existing tests that were changed
+
+Each holds one of the rules that the founder changed, and checks at least as much as before; where a number held for everybody, it is now checked for somebody whose number nobody has confirmed, and beside it stands what holds once it is confirmed.
+
+| Test | Which rule changed, and what it holds now |
+| --- | --- |
+| `test_stock_hold_limits.py`, `test_d114_listings.py`, `test_d209_what_the_review_found.py`, `tests/db/test_buyer_limit_contention.py` | Five pieces of one product and ten of one shop: for a number that nobody has confirmed. Beside it, twelve and then eight more for a confirmed one, and not one more than there are |
+| `test_d108_new_account_limits.py`, `test_d109_new_account_days.py`, `test_d119_email_sign_in.py`, `test_d108_guest_checkout.py` | 50,000 birr and one open order: the same. New beside it: 200,000 birr and three open orders with a confirmed number, to the exact sum and the fourth order |
+| `test_d183_nobody_gets_stuck.py`, `test_d186_the_last_check.py`, `test_d208_one_browser_one_number_one_address.py` | What a refusal says: the way to confirm the number comes with its button, and where Telegram is not there nothing is said of it; a confirmed number has three open orders |
+| `test_cart.py` | A line takes 1 to 999, where it was 1 to 20; 999 is taken |
+| `test_d142_the_guide_and_help_say_what_is_so.py`, `guide.test.ts` | Help says the limits of both, each from its own setting |
+| `test_d210_reading_a_post.py` and its two collections of posts | Six traps and four posts say now what they are sold by, and are read; nothing else is read by the kilo |
+| `test_d211_small_things.py`, `test_d123_browsing.py`, `test_d124_account_and_seller_centre.py` | The unit beside the number |
+| `checkout-parts.test.ts`, `buying-words.test.ts` | The checkout says "Not enough in stock any more" and leads back to the cart, as its page always did; the cart's own words are held beside it |
+| `account-and-seller-pages.test.ts`, `order-and-shop-figures.test.ts`, `product-results.test.ts`, `cart-count.test.ts`, `one-sitting.test.ts`, `settling.test.ts`, `listing.test.ts`, `keep-order.test.ts`, `page-errors.test.ts` | The unit in what the API answers; code that moved to a file of its own |
+| The journeys `account-and-seller-centre`, `browsing`, `lost-and-changed`, `last-check`, `digital-download`, `at-the-field`, `all-of-ethiopia` | The number in the cart is typed and not chosen; a card says what its price is for; the fourth open order is refused, and not the second; the limit stands where `data-room` is. `digital-download` looks for the new field too, so that it still finds a number at a digital product. `at-the-field` holds that the number sets itself back, and that words which come late are not said; of an order that another journey left open it opens the form of its status, and waits for no form where nothing is typed. `all-of-ethiopia` waits until the words at a price are gone, and looks at the checkout of somebody of the staff |
+
+### 5. New tests
+
+`tests/unit/test_d215_units.py` (67), `tests/api/test_d215_before_anything_is_typed.py` (15, with four buyers who want the last twelve at the same moment), `tests/api/test_d215_by_the_kilo.py` (10), `test_something_digital_takes_the_number_of_this_browser` among them, `units.test.ts`, `what-the-shop-has.test.ts`, more cases in `cart-count.test.ts`, `product-results.test.ts`, `buying-words.test.ts` and `settling.test.ts`, and the journey `e2e/what-the-shop-has.mjs` (part 5): from the shop's form to a problem with three of twelve kilos, in Amharic and in English. 6 + 4 posts of the reader's own collections say now what they are sold by.

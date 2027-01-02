@@ -146,11 +146,13 @@ def test_a_line_shows_what_the_buyer_needs_and_no_exact_stock(bazaar: Bazaar) ->
     )
 
 
-@pytest.mark.parametrize("quantity", [0, -1, 21, 1.5, "two"])
-def test_a_quantity_outside_one_to_twenty_is_refused(bazaar: Bazaar, quantity: object) -> None:
+@pytest.mark.parametrize("quantity", [0, -1, 1000, 1.5, "two"])
+def test_a_quantity_outside_one_to_999_is_refused(bazaar: Bazaar, quantity: object) -> None:
     buyer, _ = bazaar.buyer()
     response = buyer.put(f"/cart/items/{bazaar.a128['id']}", json={"quantity": quantity})
     assert response.status_code == 422
+    # As many as one line takes (D-215): more than there are is said, and not refused.
+    assert buyer.put(f"/cart/items/{bazaar.a128['id']}", json={"quantity": 999}).status_code == 200
 
 
 def test_the_browser_cannot_put_a_price_in_the_cart(bazaar: Bazaar, db: DbSession) -> None:

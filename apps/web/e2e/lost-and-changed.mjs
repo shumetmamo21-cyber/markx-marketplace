@@ -23,7 +23,7 @@
 //    in again, everything is there. MarkX switches off the sub-city of an
 //    address: said in words, with nothing to try again.
 // 5. A shop brings its goods again since the page was opened: what stood
-//    chosen is what is reviewed and ordered. One open order is all somebody
+//    chosen is what is reviewed and ordered. Three open orders are all somebody
 //    new may have; the refusal goes once another payment is chosen, and the
 //    review stays. It does not stay where that is chosen while the order is on
 //    its way and then lost. A cart that was emptied in another tab is read out.
@@ -47,7 +47,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, joinTeam, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, until, watch } from './phone.mjs';
+import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, joinTeam, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, until, watch, types } from './phone.mjs';
 import { choosePlace } from './place.mjs';
 import { BRAND, SHORT } from './name.mjs';
 
@@ -186,17 +186,17 @@ try {
   const { product_name: phone } = (await put(offer.id, { quantity: 1 })).groups[0].items.find((item) => item.offer_id === offer.id);
   const again = button(main(page), 'Try again');
   await page.goto(`${BASE}/en/cart`);
-  const number = main(page).locator('li', { hasText: phone }).locator('select');
+  const number = main(page).locator('li', { hasText: phone });
   const numbersBack = await atTheApi(page, /\/api\/v1\/cart\/items\//, 'PUT', lose);
   connection.drop();
-  await number.selectOption('2');
+  await types(number, 2);
   await again.waitFor();
   await numbersBack();
   connection.back();
   await again.tap();
   await until(page, () => document.querySelector('header [data-cart-count]')?.textContent === '3', null, '"Try again" does not send the number that was chosen');
   expect((await items()).find((item) => item.offer_id === offer.id).quantity === 2, `${BRAND} has another number than the one that was chosen`);
-  await number.selectOption('1');
+  await types(number, 1);
   await until(page, () => document.querySelector('header [data-cart-count]')?.textContent === '2', null, 'one phone less');
   const note = main(page).getByLabel('Your note to the shop');
   const onward = main(page).getByRole('link', { name: 'Continue to checkout' });
@@ -291,6 +291,15 @@ try {
   const order = await done(call('GET', `/api/v1/me/orders/${orderUrl.split('/').at(-1)}?lang=en`), 'the order');
   const [part] = order.seller_orders;
   expect(part.delivery_method === 'shop_collection' && order.grand_total_santim === offer.price_santim, `reviewed as collected for ${birr(offer.price_santim)}, ordered by ${part.delivery_method} for ${birr(order.grand_total_santim)}`);
+  // Three may be open at a time (D-215): two more, and the shop says no to them afterwards.
+  const more = [];
+  const goesTo = (await done(call('GET', '/api/v1/me/addresses'), 'the addresses')).find((one) => one.landmark === BAKERY).id;
+  const deliveries = [{ store_slug: part.store_slug, method: 'shop_collection' }];
+  for (const n of [1, 2]) {
+    await put(offer.id, { quantity: 1 });
+    const quote = await done(call('POST', '/api/v1/checkout/quote', { address_id: goesTo, deliveries }), 'the quote');
+    more.push(await done(call('POST', '/api/v1/checkout', { address_id: goesTo, deliveries, payment_method: 'cash', expected_total_santim: quote.grand_total_santim, idempotency_key: `lost-and-changed-${Date.now()}-${n}` }), 'one more order'));
+  }
   await put(offer.id, { quantity: 1 });
   await page.goto(`${BASE}/en/checkout`);
   await address(BAKERY).check();
@@ -298,9 +307,10 @@ try {
   await reviewIt.tap();
   await review.waitFor();
   await place.tap();
-  const most = alert(main(page), `Order ${order.code} is still open. You can have one open order at a time.`);
+  const most = alert(main(page), `Orders ${[order, ...more].map((one) => one.code).join(', ')} are still open. You can have at most 3 open orders at a time.`);
   await most.waitFor();
   expect(await main(page).locator(`[data-checkout-problem] a[href="/en/orders/${order.id}"]`).count() === 1, 'the refusal does not lead to the order that is open');
+  for (const one of more) await done(shopCalls('POST', `/api/v1/seller/${sellerId}/orders/${one.seller_orders[0].id}/decline`, { reason: 'Only one is left (DEMO).' }), 'the shop says no');
   await main(page).getByLabel('telebirr').check();
   await most.waitFor({ state: 'detached' });
   expect((await words(reviewed)).includes('Payment: telebirr'), 'another payment takes the review away, although nothing was ordered');
@@ -330,7 +340,7 @@ try {
   await reviewIt.tap();
   await readOut(page, 'Your cart is empty.', 'after "Review" with a cart that was emptied in another tab');
   await other.close();
-  console.log(`5 ordered as it was reviewed (${order.code}, to be collected) although the rider was there again; a second order is refused, and the words go with another payment; one that is lost while another payment is chosen is reviewed again; an emptied cart is read out`);
+  console.log(`5 ordered as it was reviewed (${order.code}, to be collected) although the rider was there again; a fourth order is refused, and the words go with another payment; one that is lost while another payment is chosen is reviewed again; an emptied cart is read out`);
 
   // 6. The shop, on a low phone and in two tabs.
   const theirOrder = `/seller/${sellerId}/orders/${part.id}`;
@@ -374,7 +384,7 @@ try {
   await page.getByRole('banner').getByRole('link', { name: /^Cart \d/ }).tap();
   await page.waitForURL(`${BASE}/en/cart`);
   await number.waitFor();
-  const rests = between(page, () => document.querySelector('main select')?.disabled, () => document.querySelector('main select:enabled'));
+  const rests = between(page, () => document.querySelector('main [data-quantity] input')?.readOnly, () => document.querySelector('main [data-quantity] input:not([readonly])'));
   arrive();
   const rested = await rests;
   expect(rested < 4_000, `on the next page nothing can be done for ${rested} ms after the answer that was meant for the old one`);
@@ -465,7 +475,7 @@ try {
   console.log('9 a manager leaves the team after a question, reads in the account that it is done, and the shop is closed to them');
 
   // The refusals the steps ask for: signed out (4: the price, then who is
-  // there), a second open order and the price of an empty cart (5), an order
+  // there), a fourth open order and the price of an empty cart (5), an order
   // that had moved on (6), the price of a cart that an order whose answer was
   // lost has emptied (8), and a shop closed to whoever has left it (9).
   nothingElseWentWrong([['buyer', 401], ['buyer', 401], ['buyer', 409], ['buyer', 422], ['shop', 409], ['guest', 422], ['manager', 403]]);

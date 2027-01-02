@@ -66,6 +66,10 @@ class MovementReason(StrEnum):
     RETURNED = "returned"  # came back, and the shop says that it is good (D-176)
 
 
+# One line of a cart or an order takes so many at most (D-215; P-215-2).
+MOST_OF_A_LINE = 999
+
+
 class Offer(UUIDPrimaryKey, Timestamps, Base):
     """One seller's terms for one variant: where sellers meet a product (G.4)."""
 
@@ -79,6 +83,10 @@ class Offer(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint(
             "made_to_order_days is null or made_to_order_days between 1 and 90",
             name="made_to_order_days_range",
+        ),
+        CheckConstraint(
+            f"most_per_order is null or most_per_order between 1 and {MOST_OF_A_LINE}",
+            name="most_per_order_range",
         ),
         in_check("digital_delivery", DigitalDelivery),
         # A digital item (D-115) travels no road: it is released when the
@@ -165,6 +173,8 @@ class Offer(UUIDPrimaryKey, Timestamps, Base):
     # A digital item (D-115): how it reaches the buyer, or null for anything
     # that is carried or collected. No stock count is held for it.
     digital_delivery: Mapped[str | None] = mapped_column(Text)
+    # How many one order may take at most, all sizes together (D-215); null: as many as there are.
+    most_per_order: Mapped[int | None] = mapped_column(Integer)
 
     @property
     def unstocked(self) -> bool:

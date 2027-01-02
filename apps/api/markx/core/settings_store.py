@@ -361,8 +361,9 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         "orders.max_unconfirmed_units_per_offer",
         5,
         "int",
-        "PROVISIONAL (P-099-3), to be confirmed before going live: units of one offer that "
-        "one buyer's orders may hold while the shop has not yet confirmed them.",
+        "Pieces of one product that somebody may have ordered whose phone number nobody has "
+        "confirmed, while the shop has not answered yet (P-099-3; the founder's decision of 2 "
+        "January 2027, D-215). Whoever has confirmed it orders as many as the shop has.",
         1,
         100,
     ),
@@ -370,9 +371,8 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         "orders.max_unconfirmed_units_per_seller",
         10,
         "int",
-        "PROVISIONAL (P-099-4), to be confirmed before going live: units of one shop's stock, "
-        "all its offers together, that one buyer's orders may hold while the shop has not yet "
-        "confirmed them.",
+        "Pieces of all the goods of one shop together that somebody may have ordered whose phone "
+        "number nobody has confirmed, while the shop has not answered yet (P-099-4, D-215).",
         1,
         200,
     ),
@@ -420,8 +420,19 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         "risk.new_account_max_order_value_santim",
         5_000_000,
         "int",
-        "PROVISIONAL (P-108-2), to be confirmed before going live: the largest order total, in "
-        "santim, that a brand-new buyer or a guest may pay at the door (AD-13).",
+        "The largest order total, in santim, of somebody new whose phone number nobody has "
+        "confirmed, with an account or without one (P-108-2; the founder's decision of 2 January "
+        "2027, D-215).",
+        100,
+        10_000_000_000,
+    ),
+    SettingSpec(
+        "risk.confirmed_max_order_value_santim",
+        20_000_000,
+        "int",
+        "The largest order total, in santim, of somebody new who has confirmed the own phone "
+        "number in Telegram, with the account or for this order (the founder's decision of 2 "
+        "January 2027, D-215). orders.max_order_value_santim holds for everybody.",
         100,
         10_000_000_000,
     ),
@@ -429,8 +440,9 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         "risk.new_account_max_open_orders",
         1,
         "int",
-        "PROVISIONAL (P-108-3), to be confirmed before going live: open pay-at-the-door orders "
-        "that a brand-new buyer, or one guest phone number, may hold at a time (AD-13).",
+        "Orders that somebody new may have open at a time whose phone number nobody has "
+        "confirmed (P-108-3). Whoever has confirmed it has as many as everybody else, "
+        "orders.max_open_direct_orders (the founder's decision of 2 January 2027, D-215).",
         1,
         50,
     ),

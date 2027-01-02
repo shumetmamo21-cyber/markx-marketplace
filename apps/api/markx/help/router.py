@@ -23,7 +23,7 @@ from markx.delivery.ways import markx_parts
 from markx.exports.service import MAX_DAYS as EXPORT_DAYS
 from markx.offers.reminders import warn_days
 from markx.offers.service import MADE_TO_ORDER_MAX_DAYS
-from markx.orders import settling
+from markx.orders import limits, settling
 from markx.orders.paying import ANSWER_AFTER_END, LOOK_AGAIN_AFTER
 from markx.orders.received import ANSWER_WITHIN
 from markx.sellers.service import DOCUMENT_LINK_SECONDS
@@ -69,6 +69,7 @@ def read_help(db: Db) -> HelpOut:
     fee = billing.rule_in_force(db, now)
     free = founding.offered(db, now)
     parts = markx_parts(db)
+    guest = limits.room(db, new=True, known=False, confirmed=False)
     return HelpOut(
         support_contact=contact.strip() if isinstance(contact, str) else "",
         **{field: settings_store.get_int(db, key) for field, key in _SETTINGS.items()},
@@ -78,15 +79,13 @@ def read_help(db: Db) -> HelpOut:
         problem_do_days=settling.DO_WITHIN.days,
         problem_silent_days=settling.SILENT_AFTER.days,
         price_warning_days=warn_days(settings_store.get_int(db, "offers.stale_after_days")),
-        # A guest is held to the limit of a new buyer and to everybody's (D-108).
-        guest_order_at_most_santim=min(
-            settings_store.get_int(db, "risk.new_account_max_order_value_santim"),
-            settings_store.get_int(db, "orders.max_order_value_santim"),
-        ),
-        guest_open_orders=min(
-            settings_store.get_int(db, "risk.new_account_max_open_orders"),
-            settings_store.get_int(db, "orders.max_open_direct_orders"),
-        ),
+        # A guest is held to the limits of somebody whose number nobody has confirmed (D-108, D-215).
+        guest_order_at_most_santim=guest.at_most,
+        guest_open_orders=guest.open_orders,
+        guest_pieces_of_product=guest.of_product or 0,
+        guest_pieces_of_shop=guest.of_shop or 0,
+        confirmed_order_at_most_santim=guest.confirmed_at_most or guest.at_most,
+        confirmed_open_orders=guest.confirmed_orders or guest.open_orders,
         emails_are_sent=passwords.email_goes_out(db),
         longest_wait_days=settings_store.get_int(db, "orders.longest_wait_days"),
         away_days_at_most=settings_store.get_int(db, "sellers.away_at_most_days"),

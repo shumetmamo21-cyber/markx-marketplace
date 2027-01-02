@@ -119,6 +119,8 @@ def _seller_row(
         "model_code": variant.model_code,
         "condition": offer.condition,
         "price_santim": price.price_santim,
+        "unit": product.unit,
+        "most_per_order": offer.most_per_order,
         "currency": offer.currency,
         "warranty_months": offer.warranty_months,
         "warranty_note": offer.warranty_note,
@@ -386,6 +388,7 @@ def _public_row(
     hours: Opening | None,
     town: dict[str, Any],
     sends: Sends,
+    unit: str,
 ) -> dict[str, Any]:
     available = max(inventory.on_hand - inventory.reserved, 0)
     # Made to order (D-114): nothing is on the shelf, and it can always be
@@ -398,6 +401,8 @@ def _public_row(
         "variant_id": offer.variant_id,
         "condition": offer.condition,
         "price_santim": offer.price_santim,
+        "unit": unit,
+        "most_per_order": offer.most_per_order,
         "currency": offer.currency,
         "warranty_months": offer.warranty_months,
         "warranty_note": offer.warranty_note,
@@ -469,7 +474,7 @@ def product_offers(
     for offer, inventory, seller, store in rows:
         row = _public_row(
             offer, inventory, seller, store, openings[seller.id], towns[seller.id],
-            sends[seller.id],
+            sends[seller.id], product.unit,
         )  # fmt: skip
         can_be_ordered = row["in_stock"] and row["takes_orders"]
         row.update(_to_the_place(there, place, offer, seller))
@@ -641,7 +646,7 @@ def store_price_list(
     for offer, inventory, seller, store, variant, product in rows:
         row = _public_row(
             offer, inventory, seller, store, openings[seller.id], towns[seller.id],
-            sends[seller.id],
+            sends[seller.id], product.unit,
         )  # fmt: skip
         row.update(_of_several(product, several.get(product.id, []), language))
         row.update(_to_the_place(there, place, offer, seller))
@@ -710,6 +715,7 @@ def held_offers(
             "variant_label": labels.get(variant.id, ""),
             "condition": offer.condition,
             "price_santim": offer.price_santim,
+            "unit": product.unit,
             "status": offer.status,
             "removed_by_staff_at": offer.removed_by_staff_at,
             "reason": reasons.get(str(offer.id)),
@@ -759,10 +765,14 @@ def price_history(
     now = now or datetime.now(UTC)
     today = now.astimezone(_ADDIS).date()
     first_day = today - timedelta(days=PRICE_HISTORY_DAYS - 1)
+    if product.unit_since is not None:
+        # A price for a piece and one for a kilo are no two points of one line (D-215).
+        first_day = max(first_day, product.unit_since.astimezone(_ADDIS).date())
     out: dict[str, Any] = {
         "product_slug": product.slug,
         "variant_id": chosen.id if chosen else None,
         "days": PRICE_HISTORY_DAYS,
+        "unit": product.unit,
         "from_day": first_day,
         "to_day": today,
         "series": [],
@@ -893,6 +903,7 @@ def _listing_rows(
             "offer_status": offer.status,
             "removed_by_staff": offer.removed_by_staff_at is not None,
             "price_santim": price.price_santim,
+            "unit": product.unit,
             "price_from_santim": min(prices) if min(prices) < max(prices) else None,
             "choice_count": len(each),
             "available": PUBLIC_STOCK_CAP if unstocked else available,
@@ -993,6 +1004,7 @@ def seller_listing_detail(
         "category_name": category_names.get(language)
         or category_names.get(other)
         or (category.slug if category else ""),
+        "most_per_order": offer.most_per_order,
         "warranty_months": offer.warranty_months,
         "warranty_note": offer.warranty_note,
         "delivers_by_seller_rider": offer.delivers_by_seller_rider,
@@ -1068,7 +1080,7 @@ def staff_listings(
                 key: row[key]
                 for key in (
                     "product_id", "offer_id", "slug", "title", "status", "offer_status",
-                    "price_santim", "made_to_order_days", "digital_delivery", "handmade",
+                    "price_santim", "unit", "made_to_order_days", "digital_delivery", "handmade",
                     "condition", "thumb_url", "shown_to_buyers", "created_at",
                 )
             }

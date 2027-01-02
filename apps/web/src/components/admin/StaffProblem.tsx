@@ -5,7 +5,7 @@ import { endText, type Item, offerText, type Problem, until } from "@/lib/settli
 import { OfferLines, ProblemFacts, ProblemTalk } from "../ProblemParts";
 
 /** Where a problem stands between shop and buyer, or how it ended, as staff read it (D-176). */
-export function StaffProblem({ problem, items, digital, photos, lang, t }: { problem: Problem; items: Item[]; digital: boolean; photos: components["schemas"]["ProblemPhotoOut"][]; lang: Locale; t: Pick<Messages, "settle" | "decision" | "admin" | "orders" | "labels" | "apiErrors"> }) {
+export function StaffProblem({ problem, items, digital, photos, lang, t }: { problem: Problem; items: Item[]; digital: boolean; photos: components["schemas"]["ProblemPhotoOut"][]; lang: Locale; t: Pick<Messages, "units" | "settle" | "decision" | "admin" | "orders" | "labels" | "apiErrors"> }) {
   const s = t.settle;
   const { stage, offer, shop_answer: before } = problem;
   const offered = offer && offer.way !== "none" ? offerText(offer, digital, lang, t) : "";

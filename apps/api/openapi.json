@@ -690,6 +690,17 @@
             ],
             "title": "Made To Order Days"
           },
+          "most_per_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Per Order"
+          },
           "offers_shop_collection": {
             "title": "Offers Shop Collection",
             "type": "boolean"
@@ -774,6 +785,19 @@
             "title": "Town Name En",
             "type": "string"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "variant_id": {
             "format": "uuid",
             "title": "Variant Id",
@@ -800,6 +824,8 @@
           "variant_id",
           "condition",
           "price_santim",
+          "unit",
+          "most_per_order",
           "currency",
           "warranty_months",
           "warranty_note",
@@ -847,6 +873,34 @@
           "offer"
         ],
         "title": "AlternativeOut",
+        "type": "object"
+      },
+      "AmountOut": {
+        "additionalProperties": false,
+        "properties": {
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantity",
+          "unit"
+        ],
+        "title": "AmountOut",
         "type": "object"
       },
       "AnswerIn": {
@@ -4218,6 +4272,20 @@
             "title": "Takes Orders",
             "type": "boolean"
           },
+          "unit": {
+            "default": "piece",
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "variant_id": {
             "anyOf": [
               {
@@ -4368,7 +4436,7 @@
             "title": "Note"
           },
           "quantity": {
-            "maximum": 20.0,
+            "maximum": 999.0,
             "minimum": 1.0,
             "title": "Quantity",
             "type": "integer"
@@ -4421,6 +4489,17 @@
               }
             ],
             "title": "Made To Order Days"
+          },
+          "most_per_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Per Order"
           },
           "note": {
             "anyOf": [
@@ -4489,6 +4568,32 @@
             ],
             "title": "Thumb Url"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "unit_seen": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit Seen",
+            "type": "string"
+          },
           "variant_attributes": {
             "additionalProperties": true,
             "title": "Variant Attributes",
@@ -4519,11 +4624,14 @@
           "condition",
           "warranty_months",
           "quantity",
+          "unit",
           "price_santim",
           "price_seen_santim",
+          "unit_seen",
           "price_changed",
           "line_total_santim",
           "available",
+          "most_per_order",
           "problem"
         ],
         "title": "CartItemOut",
@@ -5279,6 +5387,63 @@
           }
         },
         "title": "ConfirmIn",
+        "type": "object"
+      },
+      "ConfirmWordsOut": {
+        "additionalProperties": false,
+        "description": "The words of the way to confirm a number in Telegram, as a refusal has them (`orders/limits.py`).",
+        "properties": {
+          "another": {
+            "title": "Another",
+            "type": "string"
+          },
+          "asking": {
+            "title": "Asking",
+            "type": "string"
+          },
+          "button": {
+            "title": "Button",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "string"
+          },
+          "confirmed_before": {
+            "title": "Confirmed Before",
+            "type": "string"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "button",
+          "waiting",
+          "asking",
+          "confirmed",
+          "confirmed_before",
+          "another",
+          "failed"
+        ],
+        "title": "ConfirmWordsOut",
         "type": "object"
       },
       "ConversationOut": {
@@ -6059,6 +6224,13 @@
             ],
             "title": "Accepted At"
           },
+          "amounts": {
+            "items": {
+              "$ref": "#/components/schemas/AmountOut"
+            },
+            "title": "Amounts",
+            "type": "array"
+          },
           "answer_until": {
             "anyOf": [
               {
@@ -6165,6 +6337,7 @@
           "store_name",
           "shop_phone",
           "pieces",
+          "amounts",
           "total_santim",
           "delivery_fee_santim",
           "status",
@@ -6896,6 +7069,26 @@
               }
             ],
             "title": "Title"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "piece",
+                  "pair",
+                  "pack",
+                  "kilo",
+                  "quintal",
+                  "litre",
+                  "metre"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
           }
         },
         "title": "DraftChangeIn",
@@ -8729,6 +8922,19 @@
             "title": "Store Slug",
             "type": "string"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "variant_label": {
             "title": "Variant Label",
             "type": "string"
@@ -8744,6 +8950,7 @@
           "variant_label",
           "condition",
           "price_santim",
+          "unit",
           "status",
           "removed_by_staff_at",
           "reason"
@@ -8796,6 +9003,14 @@
           },
           "cancellations_before_pause": {
             "title": "Cancellations Before Pause",
+            "type": "integer"
+          },
+          "confirmed_open_orders": {
+            "title": "Confirmed Open Orders",
+            "type": "integer"
+          },
+          "confirmed_order_at_most_santim": {
+            "title": "Confirmed Order At Most Santim",
             "type": "integer"
           },
           "delivery_at_most_santim": {
@@ -8888,6 +9103,14 @@
           },
           "guest_order_at_most_santim": {
             "title": "Guest Order At Most Santim",
+            "type": "integer"
+          },
+          "guest_pieces_of_product": {
+            "title": "Guest Pieces Of Product",
+            "type": "integer"
+          },
+          "guest_pieces_of_shop": {
+            "title": "Guest Pieces Of Shop",
             "type": "integer"
           },
           "guests_may_collect": {
@@ -9065,6 +9288,10 @@
           "guests_may_collect",
           "guest_order_at_most_santim",
           "guest_open_orders",
+          "guest_pieces_of_product",
+          "guest_pieces_of_shop",
+          "confirmed_order_at_most_santim",
+          "confirmed_open_orders",
           "fee_rate_bps",
           "fee_cap_santim",
           "bill_due_days",
@@ -10419,6 +10646,26 @@
               }
             ],
             "title": "Title En"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "piece",
+                  "pair",
+                  "pack",
+                  "kilo",
+                  "quintal",
+                  "litre",
+                  "metre"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
           }
         },
         "title": "ListingUpdateIn",
@@ -11550,19 +11797,49 @@
       },
       "NumberIn": {
         "additionalProperties": false,
-        "description": "The phone number of the order that is about to be placed (D-208).",
+        "description": "The phone number of the order that is about to be placed (D-208); none before anything is typed\n(D-215).",
         "properties": {
           "phone": {
-            "maxLength": 24,
-            "minLength": 9,
-            "title": "Phone",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "minLength": 9,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           }
         },
-        "required": [
-          "phone"
-        ],
         "title": "NumberIn",
+        "type": "object"
+      },
+      "NumberLinkIn": {
+        "additionalProperties": false,
+        "properties": {
+          "again": {
+            "default": false,
+            "description": "The link of before did not work: a new one, and that one ends.",
+            "title": "Again",
+            "type": "boolean"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "minLength": 9,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "title": "NumberLinkIn",
         "type": "object"
       },
       "NumberLinkOut": {
@@ -11588,6 +11865,17 @@
       "NumberStandingOut": {
         "additionalProperties": false,
         "properties": {
+          "ending": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ending"
+          },
           "state": {
             "enum": [
               "none",
@@ -11635,6 +11923,19 @@
             "minimum": 0.0,
             "title": "Low Stock Threshold",
             "type": "integer"
+          },
+          "most_per_order": {
+            "anyOf": [
+              {
+                "maximum": 999.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Per Order"
           },
           "offers_shop_collection": {
             "default": true,
@@ -11741,6 +12042,19 @@
               }
             ],
             "title": "Delivers By Seller Rider"
+          },
+          "most_per_order": {
+            "anyOf": [
+              {
+                "maximum": 999.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Per Order"
           },
           "offers_shop_collection": {
             "anyOf": [
@@ -12389,6 +12703,19 @@
             "title": "Title",
             "type": "string"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "unit_price_santim": {
             "title": "Unit Price Santim",
             "type": "integer"
@@ -12412,6 +12739,7 @@
           "warranty_months",
           "unit_price_santim",
           "quantity",
+          "unit",
           "line_total_santim"
         ],
         "title": "OrderItemOut",
@@ -12847,12 +13175,26 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
           }
         },
         "required": [
           "title",
           "description",
           "price_santim",
+          "unit",
           "prices",
           "category_id",
           "categories",
@@ -14064,6 +14406,19 @@
             "title": "Title",
             "type": "string"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "words": {
             "title": "Words",
             "type": "string"
@@ -14075,6 +14430,7 @@
           "title",
           "description",
           "price_santim",
+          "unit",
           "prices",
           "category_id",
           "categories",
@@ -14240,6 +14596,19 @@
             "title": "To Day",
             "type": "string"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "variant_id": {
             "anyOf": [
               {
@@ -14256,6 +14625,7 @@
         "required": [
           "product_slug",
           "variant_id",
+          "unit",
           "days",
           "from_day",
           "to_day",
@@ -14387,6 +14757,17 @@
             ],
             "title": "Made To Order Days"
           },
+          "most_per_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Per Order"
+          },
           "offers_shop_collection": {
             "title": "Offers Shop Collection",
             "type": "boolean"
@@ -14486,6 +14867,19 @@
             "title": "Town Name En",
             "type": "string"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "variant_attributes": {
             "additionalProperties": true,
             "title": "Variant Attributes",
@@ -14521,6 +14915,8 @@
           "variant_id",
           "condition",
           "price_santim",
+          "unit",
+          "most_per_order",
           "currency",
           "warranty_months",
           "warranty_note",
@@ -15679,6 +16075,20 @@
             "title": "Status",
             "type": "string"
           },
+          "unit": {
+            "default": "piece",
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "variants": {
             "items": {
               "$ref": "#/components/schemas/VariantOut"
@@ -16598,6 +17008,19 @@
             "title": "Quantity",
             "type": "integer"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "variant_label": {
             "title": "Variant Label",
             "type": "string"
@@ -16608,6 +17031,7 @@
           "product_name",
           "variant_label",
           "quantity",
+          "unit",
           "made_to_order_days",
           "note"
         ],
@@ -16794,6 +17218,17 @@
             ],
             "title": "Made To Order Days"
           },
+          "most_per_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Per Order"
+          },
           "offers_shop_collection": {
             "title": "Offers Shop Collection",
             "type": "boolean"
@@ -16874,6 +17309,19 @@
             "title": "Town Name En",
             "type": "string"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "variant_id": {
             "format": "uuid",
             "title": "Variant Id",
@@ -16900,6 +17348,8 @@
           "variant_id",
           "condition",
           "price_santim",
+          "unit",
+          "most_per_order",
           "currency",
           "warranty_months",
           "warranty_note",
@@ -17898,6 +18348,19 @@
             "title": "Offer Id",
             "type": "string"
           },
+          "paid_unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Paid Unit",
+            "type": "string"
+          },
           "paid_unit_price_santim": {
             "title": "Paid Unit Price Santim",
             "type": "integer"
@@ -17925,6 +18388,19 @@
             ],
             "title": "Title Lang"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "unit_price_santim": {
             "title": "Unit Price Santim",
             "type": "integer"
@@ -17940,8 +18416,10 @@
           "title_lang",
           "variant_label",
           "quantity",
+          "unit",
           "unit_price_santim",
-          "paid_unit_price_santim"
+          "paid_unit_price_santim",
+          "paid_unit"
         ],
         "title": "ReorderLineOut",
         "type": "object"
@@ -18704,6 +19182,19 @@
             "title": "Title",
             "type": "string"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "variant_label": {
             "title": "Variant Label",
             "type": "string"
@@ -18712,7 +19203,8 @@
         "required": [
           "title",
           "variant_label",
-          "quantity"
+          "quantity",
+          "unit"
         ],
         "title": "RiderItemOut",
         "type": "object"
@@ -18859,6 +19351,93 @@
           "delivery"
         ],
         "title": "RiderViewOut",
+        "type": "object"
+      },
+      "RoomOut": {
+        "additionalProperties": false,
+        "description": "What somebody may order, before anything is typed (D-215).",
+        "properties": {
+          "at_most_santim": {
+            "title": "At Most Santim",
+            "type": "integer"
+          },
+          "confirm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmWordsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirmed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed"
+          },
+          "confirmed_ending": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed Ending"
+          },
+          "open_orders_at_most": {
+            "title": "Open Orders At Most",
+            "type": "integer"
+          },
+          "pieces_of_product": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pieces Of Product"
+          },
+          "pieces_of_shop": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pieces Of Shop"
+          },
+          "words": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "confirmed_ending",
+          "pieces_of_product",
+          "pieces_of_shop",
+          "at_most_santim",
+          "open_orders_at_most",
+          "words",
+          "confirm",
+          "confirmed"
+        ],
+        "title": "RoomOut",
         "type": "object"
       },
       "RuleAcceptIn": {
@@ -19838,6 +20417,17 @@
             ],
             "title": "Made To Order Days"
           },
+          "most_per_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Per Order"
+          },
           "offer_id": {
             "format": "uuid",
             "title": "Offer Id",
@@ -19926,6 +20516,19 @@
             "title": "Title En",
             "type": "string"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "warranty_months": {
             "title": "Warranty Months",
             "type": "integer"
@@ -19951,6 +20554,7 @@
           "offer_status",
           "removed_by_staff",
           "price_santim",
+          "unit",
           "available",
           "made_to_order_days",
           "handmade",
@@ -19964,6 +20568,7 @@
           "description_am",
           "category_id",
           "category_name",
+          "most_per_order",
           "warranty_months",
           "warranty_note",
           "delivers_by_seller_rider",
@@ -20087,6 +20692,19 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
           }
         },
         "required": [
@@ -20098,6 +20716,7 @@
           "offer_status",
           "removed_by_staff",
           "price_santim",
+          "unit",
           "available",
           "made_to_order_days",
           "handmade",
@@ -20274,6 +20893,17 @@
             ],
             "title": "Model Code"
           },
+          "most_per_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Per Order"
+          },
           "movements": {
             "items": {
               "$ref": "#/components/schemas/MovementOut"
@@ -20359,6 +20989,19 @@
             ],
             "title": "Thumb Url"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "variant_attributes": {
             "additionalProperties": true,
             "title": "Variant Attributes",
@@ -20401,6 +21044,8 @@
           "model_code",
           "condition",
           "price_santim",
+          "unit",
+          "most_per_order",
           "currency",
           "warranty_months",
           "warranty_note",
@@ -20516,6 +21161,17 @@
             ],
             "title": "Model Code"
           },
+          "most_per_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Per Order"
+          },
           "needs_confirmation": {
             "title": "Needs Confirmation",
             "type": "boolean"
@@ -20587,6 +21243,19 @@
             ],
             "title": "Thumb Url"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "variant_attributes": {
             "additionalProperties": true,
             "title": "Variant Attributes",
@@ -20629,6 +21298,8 @@
           "model_code",
           "condition",
           "price_santim",
+          "unit",
+          "most_per_order",
           "currency",
           "warranty_months",
           "warranty_note",
@@ -23230,6 +23901,19 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
           }
         },
         "required": [
@@ -23242,6 +23926,7 @@
           "store_slug",
           "store_name",
           "price_santim",
+          "unit",
           "made_to_order_days",
           "handmade",
           "condition",
@@ -23527,6 +24212,20 @@
           },
           "status": {
             "title": "Status",
+            "type": "string"
+          },
+          "unit": {
+            "default": "piece",
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
             "type": "string"
           },
           "variants": {
@@ -37726,13 +38425,13 @@
     },
     "/api/v1/checkout/number": {
       "post": {
-        "description": "A link to the bot, where the person confirms the phone number of this order with Telegram's own\nbutton (D-208). No account is made, found or changed.",
+        "description": "A link to the bot, where the person confirms the phone number of this order with Telegram's own\nbutton (D-208). Without a number: the own one, before anything is typed (D-215). No account is made,\nfound or changed.",
         "operationId": "confirm_the_number_api_v1_checkout_number_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NumberIn"
+                "$ref": "#/components/schemas/NumberLinkIn"
               }
             }
           },
@@ -37768,7 +38467,7 @@
     },
     "/api/v1/checkout/number/standing": {
       "post": {
-        "description": "For the page that waits: `waiting`, `confirmed`, `another_number` (Telegram has another one\nthan the order), or `none`. Only the browser that asked learns it.",
+        "description": "For the page that waits: `waiting`, `confirmed`, `another_number` (Telegram has another one\nthan the order), or `none`. Only the browser that asked learns it; of a number that was not typed\nhere it learns the last four digits (D-215).",
         "operationId": "how_the_number_stands_api_v1_checkout_number_standing_post",
         "requestBody": {
           "content": {
@@ -37858,6 +38557,80 @@
           }
         },
         "summary": "Quote Checkout",
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
+    "/api/v1/checkout/room": {
+      "get": {
+        "description": "Before anything is typed (D-215): what this person may order, and, where what stands on the page is\nmore, why, and the way to confirm the own number in Telegram. With `offer_id`: so many of that one;\nwithout: what is in the cart.",
+        "operationId": "what_may_be_ordered_api_v1_checkout_room_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offer_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Offer Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "quantity",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 999,
+              "minimum": 1,
+              "title": "Quantity",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What May Be Ordered",
         "tags": [
           "checkout"
         ]

@@ -73,7 +73,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, tapTwice, teamToken, until, watch, weigh, weightOf as kb } from './phone.mjs';
+import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, tapTwice, teamToken, until, watch, weigh, weightOf as kb, types } from './phone.mjs';
 import { choosePlace } from './place.mjs';
 import { BRAND, messages } from './name.mjs';
 
@@ -248,15 +248,14 @@ try {
     expect((await main(page).locator('section[aria-labelledby=variant] [aria-current=true]').innerText()).trim() === version, `the line opens another version than ${version}`);
   }
   await page.goto(`${BASE}/en/cart`);
-  await main(page).locator('select').first().focus();
-  await main(page).locator('select').first().selectOption('2');
+  await types(main(page), 2);
   await cartSays(page, '3', 'with one phone more');
-  await until(page, () => document.activeElement === document.querySelector('main select'), null, 'after a new number the keyboard has lost its place');
+  await until(page, () => document.activeElement === document.querySelector('main [data-quantity] input'), null, 'after a new number the keyboard has lost its place');
   const [{ price_santim: one }] = versions;
   const two = await lines.first().innerText();
   expect(two.includes(birr(2 * one)) && two.includes(`${birr(one)} each`), `two of a phone for ${birr(one)}: ${two}`);
   expect((await bar.innerText()).includes('(3)') && (await bar.innerText()).includes(birr(goods + one)), `three phones for ${birr(goods + one)}: ${await bar.innerText()}`);
-  await main(page).locator('select').first().selectOption('1');
+  await types(main(page), 1);
   await cartSays(page, '2', 'with one phone less');
   console.log(`3 the cart: two versions of ${pair.slug}, each line opens its own; ${birr(goods)} and the way on at the bottom of the screen`);
 

@@ -135,7 +135,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
                 card={{ slug: offer.product_slug, name: offer.product_name, thumb_url: offer.thumb_url, min_price_santim: offer.price_santim }}
                 facts={{
                   takes_orders: offer.takes_orders, orders_from: offer.opening?.orders_from ?? null,
-                  price_santim: offer.in_stock ? offer.price_santim : null, prices_differ: false, price_from: offer.prices_differ, price_is_fresh: offer.price_is_fresh, variant_id: offer.comes_in ? null : offer.variant_id,
+                  unit: offer.unit, price_santim: offer.in_stock ? offer.price_santim : null, prices_differ: false, price_from: offer.prices_differ, price_is_fresh: offer.price_is_fresh, variant_id: offer.comes_in ? null : offer.variant_id,
                   store_slug: offer.store_slug, store_name: offer.store_name, store_level: offer.seller_verification_level, other_shops: 0,
                   is_digital: Boolean(offer.digital_delivery), door_fee_santim: offer.delivery_fee_santim ?? null, door_hours: offer.delivery_promised_hours ?? null,
                   fetch_there: offer.in_the_same_town && offer.offers_shop_collection, not_sent_there: true, rating_average: offer.rating_average, rating_count: offer.rating_count,

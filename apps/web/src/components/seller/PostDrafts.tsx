@@ -13,6 +13,7 @@ import type { ListingErrors } from "@/lib/listing-errors";
 import type { GoesWords } from "@/lib/place-words";
 import { type Draft, type Drafts, isMissing, wordsOf } from "@/lib/posts";
 import { AREA, BUTTON, BUTTON_DANGER, BUTTON_FINAL, BUTTON_QUIET, CARD, CHIP, CHIP_CHOSEN, FIELD, HEADING, LINK } from "@/lib/ui";
+import { priced, type UnitWords } from "@/lib/units";
 
 import { BirrField } from "../BirrField";
 import { Note } from "../Note";
@@ -20,8 +21,9 @@ import { PageLink } from "../PageLink";
 import { ProblemNotice } from "../Resilience";
 import { OfferDelivery } from "./OfferDelivery";
 import { wordSaid } from "./SizesField";
+import { SoldBy } from "./SoldBy";
 
-type Words = Pick<Messages, "posts" | "condition" | "sizes"> & { apiErrors: ListingErrors; sending: GoesWords };
+type Words = Pick<Messages, "posts" | "condition" | "sizes"> & { apiErrors: ListingErrors; sending: GoesWords; units: UnitWords; soldBy: string };
 type Category = { id: string; label: string };
 type Props = { lang: Locale; sellerId: string; start: Drafts; categories: Category[]; said: components["schemas"]["ShopDeliveryOut"]; t: Words };
 type Refused = { code: string; at: string } | null;
@@ -223,7 +225,7 @@ function One({ draft, lang, sellerId, categories, busy, ready, t, onChanged, onP
         </div>
         <div className="min-w-0 flex-1 space-y-1">
           <h3 className="font-bold wrap-anywhere">{draft.title || "—"}</h3>
-          <p className="font-semibold">{draft.price_santim !== null ? formatPrice(draft.price_santim, lang) : "—"}</p>
+          <p className="font-semibold">{draft.price_santim !== null ? priced(formatPrice(draft.price_santim, lang), draft.unit, t.units) : "—"}</p>
           {about ? <p className="text-sm text-slate">{about}</p> : null}
           {draft.sizes.length ? <p className="text-sm wrap-anywhere">{fill(p.sizesSaid, { words: said("size", draft.sizes) })}</p> : null}
           {draft.colours.length ? <p className="text-sm wrap-anywhere">{fill(p.coloursSaid, { words: said("colour", draft.colours) })}</p> : null}
@@ -308,7 +310,7 @@ function Change({ draft, lang, categories, t, save }: { draft: Draft; lang: Loca
         const text = (name: string) => String(form.get(name) ?? "").trim();
         setBusy(true);
         setRefused(await save({
-          title: text("title"), description: text("description") || text("title"), price_santim: priceToSantim(price) ?? 0, category_id: text("category_id"),
+          title: text("title"), description: text("description") || text("title"), price_santim: priceToSantim(price) ?? 0, unit: text("unit") as Body["unit"], category_id: text("category_id"),
           condition: (text("condition") || null) as Body["condition"], pieces: text("pieces") ? Number(text("pieces")) : null,
           sizes: wordsOf(text("sizes")), colours: wordsOf(text("colours")),
         }));
@@ -325,6 +327,7 @@ function Change({ draft, lang, categories, t, save }: { draft: Draft; lang: Loca
           </div>
         ) : null}
       </div>
+      <SoldBy unit={draft.unit} label={t.soldBy} units={t.units} />
       <label className="block space-y-1">
         <span className="text-sm font-semibold">{p.category}</span>
         <select name="category_id" required defaultValue={draft.category_id ?? ""} className={FIELD}>

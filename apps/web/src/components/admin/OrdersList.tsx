@@ -4,9 +4,10 @@ import { PageLink } from "@/components/PageLink";
 import { StatusBadge } from "@/components/StatusBadge";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime, formatPrice } from "@/lib/format";
-import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { fill, listed, type Locale, type Messages } from "@/lib/i18n";
 import { statusLabel } from "@/lib/labels";
 import { BUTTON_QUIET, CARD, CHIP, CHIP_CHOSEN, HEADING, LINK } from "@/lib/ui";
+import { howMany } from "@/lib/units";
 
 type Orders = components["schemas"]["DeskOrdersOut"];
 type Row = Orders["orders"][number];
@@ -51,7 +52,7 @@ export function OrdersList({ show, before, found, lang, t }: { show: Show; befor
               {show === "needs" ? <p className="font-semibold text-clay wrap-anywhere">{why(row, lang, w)}</p> : null}
               <p className="font-semibold wrap-anywhere">{row.store_name}</p>
               {show === "dear_delivery" ? <p className="font-semibold text-clay">{fill(w.dearLine, { goods: formatPrice(row.total_santim - row.delivery_fee_santim, lang), delivery: formatPrice(row.delivery_fee_santim, lang) })}</p> : null}
-              <p className="text-sm">{row.pieces === 1 ? w.piece : fill(w.pieces, { count: row.pieces })} · <span className="font-semibold">{formatPrice(row.total_santim, lang)}</span></p>
+              <p className="text-sm">{row.amounts.every(({ unit }) => unit === "piece") ? (row.pieces === 1 ? w.piece : fill(w.pieces, { count: row.pieces })) : listed(row.amounts.map(({ quantity, unit }) => (unit === "piece" ? (quantity === 1 ? w.piece : fill(w.pieces, { count: quantity })) : howMany(quantity, unit, t.units))), lang)} · <span className="font-semibold">{formatPrice(row.total_santim, lang)}</span></p>
               <p className="text-sm text-slate">{fill(w.placed, { time: formatDateTime(row.placed_at, lang) })}</p>
               <p className="text-sm text-slate">{statusLabel(t, row.status, row.delivery_method)} {fill(w.since, { time: formatDateTime(row.since, lang) })}</p>
               {show === "needs" ? <a href={`tel:${row.shop_phone}`} className={`${BUTTON_QUIET} max-w-full`}><span className="min-w-0 text-center wrap-anywhere">{w.call} <bdi dir="ltr">{row.shop_phone}</bdi></span></a> : null}

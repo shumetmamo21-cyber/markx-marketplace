@@ -55,7 +55,8 @@ def test_the_founder_set_the_new_account_days_to_30(db: DbSession) -> None:
 
 
 def test_an_account_made_today_has_the_new_buyer_limits(bazaar: Bazaar, db: DbSession) -> None:
-    buyer, address = bazaar.buyer()
+    # Nobody has confirmed its number (D-215); with a confirmed one: `test_d108_new_account_limits.py`.
+    buyer, address = bazaar.unproved_buyer(db)
     assert service.is_brand_new(db, _user(db, buyer), now=datetime.now(UTC)) is True
     add_to_cart(buyer, bazaar.a128["id"], 3)  # 3 × 18,500 + 150 = ETB 55,650
     refused = checkout(buyer, address, RIDER)
@@ -65,7 +66,7 @@ def test_an_account_made_today_has_the_new_buyer_limits(bazaar: Bazaar, db: DbSe
     details = refused.json()["error"]["details"]
     assert details == {"limit_santim": 5_000_000, "words": details["words"]}
     assert "50,000" in details["words"][0]
-    assert len(details["words"]) == 2
+    assert len(details["words"]) == 3
     # Nothing was held for it.
     assert stock(db, bazaar.a128["id"]) == (5, 0)
     add_to_cart(buyer, bazaar.a128["id"], 2)  # ETB 37,150
@@ -83,6 +84,9 @@ def test_the_limits_last_the_first_30_days_after_the_account_was_made(
     roomy: Bazaar, db: DbSession
 ) -> None:
     bazaar = roomy
+    # A confirmed number has 200,000 birr while the account is new (D-215); here as little as without one.
+    settings_store.set_setting(db, "risk.confirmed_max_order_value_santim", 5_000_000)
+    db.commit()
     for days_old, brand_new in ((0, True), (29.9, True), (30.01, False), (90, False)):
         buyer, address = bazaar.buyer()
         _age(db, buyer, days_old)
