@@ -3,8 +3,9 @@ import { lastSaid, shownNumber } from "@/lib/digital-pay";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 
-import { DigitalPay, PayNumber } from "./DigitalPay";
 import { Note } from "./Note";
+import { DigitalPay } from "./OrderLate";
+import { PayNumber } from "./PayNumber";
 
 export { EndedByStaff } from "./DigitalPaySaid";
 

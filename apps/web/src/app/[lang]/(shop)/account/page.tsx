@@ -17,7 +17,7 @@ import { PageLink } from "@/components/PageLink";
 import { type Place, Rows } from "@/components/Rows";
 import { SignOutButton } from "@/components/SignOutButton";
 import { TelegramConnection } from "@/components/TelegramConnection";
-import { TelegramOff } from "@/components/TelegramOff";
+import { TelegramOff } from "@/components/TelegramOffLate";
 import { accountHref, accountSignIn, accountView, initialOf, showsMenu, showsPart } from "@/lib/account-parts";
 import { accountErrors, accountWords, addressWords } from "@/lib/account-words";
 import { tried } from "@/lib/api/found";
