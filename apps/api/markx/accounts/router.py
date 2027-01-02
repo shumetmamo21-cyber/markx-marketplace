@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from dataclasses import asdict
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -97,6 +98,7 @@ from markx.delivery.models import DeliveryArea, DeliveryZone, Region, Town
 from markx.notifications import reach
 from markx.notifications import service as notifications
 from markx.notifications.texts import PART_PARAM
+from markx.orders import service as order_service
 from markx.orders import whose_part
 from markx.sellers import selectors as seller_selectors
 
@@ -173,6 +175,7 @@ def _me(
         new_email=user.new_email,
         email_recovery=email_links.recovers(db, user),
         has_password=user.password_hash is not None,
+        limited_as_new=order_service.limited_as_new(db, user, datetime.now(UTC)),
         google=user.google_email,
         only_google=user.google_sub is not None and not google_sign_in.another_way_stays(db, user),
         sign_in_method=method,

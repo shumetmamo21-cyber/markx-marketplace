@@ -10544,6 +10544,12 @@
             "title": "Language",
             "type": "string"
           },
+          "limited_as_new": {
+            "default": false,
+            "description": "The smaller limits of a new buyer hold for this account now (D-108, D-212).",
+            "title": "Limited As New",
+            "type": "boolean"
+          },
           "name": {
             "anyOf": [
               {

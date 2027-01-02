@@ -453,6 +453,10 @@ class MeOut(ApiModel):
         "Said only here, to the person signed in.",
     )
     has_password: bool = False
+    limited_as_new: bool = Field(
+        default=False,
+        description="The smaller limits of a new buyer hold for this account now (D-108, D-212).",
+    )
     google: str | None = Field(
         default=None, description="The address of the Google account that opens this one (D-205)."
     )

@@ -19557,7 +19557,7 @@ Assumed: 2 seconds for a press, 0.4 for a sign, 200 words a minute, 20 seconds f
 ### 2. What was wrong, and is repaired
 
 - **Both lists of orders did not say which size it is.** The shop packed from a list that said only "1 × shoes".
-- **Goods above 50,000 birr (P-108-2)** could be bought by nobody who is new, and that was said only at "Place order". It stands now on the product's page, in the cart, before the address, on the shop's page of the product and above its drafts; the delivery counts, and whoever has a confirmed number (D-119) reads nothing of it. The limit itself is as it was.
+- **Goods above 50,000 birr (P-108-2)** could be bought by nobody who is new, and that was said only at "Place order". It stands now on the product's page, in the cart, before the address, on the shop's page of the product and above its drafts; the delivery counts, and whom it does not hold reads nothing of it: the API says so of each account. The limit itself is as it was.
 - **A new order says until when the shop may answer,** in Telegram and by email; "before the deadline" was no time.
 - **"new" on a line of its own** was not read from a post when the next line began with a Latin letter, and two colours on a line of their own ("አረንጓዴ እና ቢጫ") were lost without a word. Whether a thing comes in both, or has both, only the shop knows: where the text of a post is pasted, it is asked.
 - **"Out of stock" in the bot** answered one order, and the goods stayed for sale. Below it stands now a button for each that is on sale: none left. What other orders hold stays kept.
@@ -19571,7 +19571,7 @@ Assumed: 2 seconds for a press, 0.4 for a sign, 200 words a minute, 20 seconds f
 
 ### 3. What stays as it is
 
-One person's late orders come as one message each; after an exchange the shop's emails name the size that was bought first; in the bot a whole colour cannot be set to nothing at once; a holiday greeting with an address below it becomes a draft that the shop throws away; a product with two pieces is "low". None of it is wrong, and each is a wish for later. A critical alarm goes to the chat for alarms and nowhere else, as before: whether a server has one stands among the twelve marks before real customers (D-162). The shop's page of an order with an open problem weighs 211.7 KB, 172.0 KB of it script: two more than the limit that holds for every other page, because the answers to a problem come with it (D-209). On the website a price of less than half is not asked about: it stands beside the old one while it is typed.
+One person's late orders come as one message each; after an exchange the shop's emails name the size that was bought first; in the bot a whole colour cannot be set to nothing at once; above the drafts only those of the first thirty are named that are too dear for a first order; a holiday greeting with an address below it becomes a draft that the shop throws away; a product with two pieces is "low". None of it is wrong, and each is a wish for later. A critical alarm goes to the chat for alarms and nowhere else, as before: whether a server has one stands among the twelve marks before real customers (D-162). The shop's page of an order with an open problem weighs 211.7 KB, 172.0 KB of it script: two more than the limit that holds for every other page, because the answers to a problem come with it (D-209). On the website a price of less than half is not asked about: it stands beside the old one while it is typed.
 
 **The helper looked at the repairs once more,** and seven of them had brought something new that was wrong: one shirt in two colours was taken for a shirt that comes in both; "new price" made goods new; of two goods that were out of stock only one could be marked; an old question still set the low price; "still for sale" stood under goods that were not; a word stood at the wrong place in Amharic; and the morning told of a problem that was settled. All are repaired, each with a test.
 
@@ -19593,4 +19593,4 @@ None checks less than before.
 
 ### 6. New tests
 
-`test_d212_the_last_check.py` (9), seven cases more in `test_d210_reading_a_post.py`, and the journey `last-check.mjs`. The pages: `docs/design/screenshots/last-check.md`.
+`test_d212_the_last_check.py` (10), seven cases more in `test_d210_reading_a_post.py`, and the journey `last-check.mjs`. The pages: `docs/design/screenshots/last-check.md`.

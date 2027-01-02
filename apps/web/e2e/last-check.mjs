@@ -85,7 +85,7 @@ work();
 
 // 1. Above what somebody new may order for.
 const buyer = await open('a buyer');
-// With an email address, and no confirmed number: that is who the limit holds (D-119).
+// Somebody new: that is who the limit holds (D-108).
 await buyer.goto(`${BASE}/en/register`);
 await buyer.getByLabel('Your name').fill('Last Check (DEMO)');
 await buyer.locator('input[name=email]').fill(`last.check.${RUN}@example.com`);
@@ -114,9 +114,10 @@ await inBoth(shop, 'shop-product', async (lang) => {
   await shop.goto(`${BASE}/${lang}/seller/${sellerId}/listings/${dear.product_id}`);
   await above(shop).waitFor();
 });
+const holds = (await done(asShop('GET', '/api/v1/me'), 'the shop')).limited_as_new;
 await shop.goto(`${BASE}/en/p/${dear.slug}`);
 await shop.getByRole('heading', { name: DEAR }).waitFor();
-expect(!(await above(shop).count()), 'somebody with a confirmed number reads of a limit that does not hold them');
+expect(Boolean(await above(shop).count()) === holds, `the limit holds for this account: ${holds}, and its page says otherwise`);
 console.log('1 what is too dear for a first order says so before anybody fills in an address');
 
 // 2. From the form for one product to the posts of a channel.

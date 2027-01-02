@@ -1697,6 +1697,12 @@ def is_known(db: Session, user: User, *, now: datetime) -> bool:
     return not is_brand_new(db, user, now=now) and has_received(db, user)
 
 
+def limited_as_new(db: Session, user: User, now: datetime) -> bool:
+    """Whether the smaller limits of a new buyer hold for this account now, as `place_order` asks it: a page
+    says so before anything is filled in (D-212)."""
+    return limits.new_until(db, user, now) is not None or not is_known(db, user, now=now)
+
+
 def _refuse_above_new_buyer_value(
     db: Session, quote: Quote, *, who: limits.Who, language: limits.Language
 ) -> None:

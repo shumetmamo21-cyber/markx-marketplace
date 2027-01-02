@@ -11,6 +11,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import User
+from markx.core import settings_store
 from markx.notifications import order_email_texts, texts
 from markx.ops import staff_news
 from markx.ops.models import StaffEvent, StaffNotice, StaffNoticeEvent, StaffNoticeKind
@@ -24,6 +25,7 @@ from tests.api.test_d209_sizes_and_colours import _ids, shoes
 from tests.api.test_disputes import Delivered
 from tests.api.test_telegram_bot import _buttons, _connect, _press, _say
 from tests.bazaar import A_PHONE, Bazaar, assert_stock_is_consistent, stock
+from tests.conftest import ApiClient
 from tests.factories import add_to_cart, checkout
 
 OWNER = 72_120_001
@@ -177,6 +179,34 @@ def test_an_order_whose_time_has_passed_does_not_wait(bazaar: Bazaar, db: DbSess
     said = _press(OWNER, f"o:{part.id.hex}")["text"]
     assert "the time to answer has passed" in said
     assert "waiting for your answer" not in said
+
+
+# -- whom the limit of a first order holds --------------------------------------------------------------------
+
+
+def test_an_account_says_itself_whether_it_has_the_limits_of_a_new_buyer(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    """As `place_order` asks it: a confirmed number alone is not enough while the account is young."""
+    buyer, _ = bazaar.buyer()
+
+    def limited() -> bool:
+        return bool(buyer.get("/me").json()["limited_as_new"])
+
+    assert limited() is False  # these tests begin with no days at all
+    settings_store.set_setting(db, "risk.new_account_days", 30)
+    db.commit()
+    assert limited() is True
+    by_email = ApiClient()
+    made = by_email.post(
+        "/auth/email/register",
+        json={"name": "Sara", "email": "sara@example.com", "password": "a made-up long one 7"},
+    )
+    assert made.status_code == 201, made.text
+    settings_store.set_setting(db, "risk.new_account_days", 0)
+    db.commit()
+    assert limited() is False
+    assert by_email.get("/me").json()["limited_as_new"] is True
 
 
 # -- what the founder sees ---------------------------------------------------------------------------------

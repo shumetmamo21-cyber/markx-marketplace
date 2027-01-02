@@ -7,8 +7,8 @@ import { Note } from "./Note";
 /** The most that somebody new may order for at once (P-108-2), where the page needs it. */
 export const atMostAtFirst = async (): Promise<number | null> => (await (await serverApi()).GET("/api/v1/help", {}))?.data?.guest_order_at_most_santim ?? null;
 
-/** Whom that limit does not hold: an account with a confirmed telephone number (D-119). */
-export const notNew = (me: { phone?: string | null } | null | undefined) => Boolean(me?.phone);
+/** Whom that limit does not hold: an account for which the API says so (D-108). Nobody signed in is new. */
+export const notNew = (me: { limited_as_new?: boolean } | null | undefined) => me?.limited_as_new === false;
 
 /** What costs as much, or more, says so where it stands, and not only at "Place order" (D-212): the delivery
  * counts too. */

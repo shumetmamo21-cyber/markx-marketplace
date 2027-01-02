@@ -12352,6 +12352,12 @@ export interface components {
             id: string;
             /** Language */
             language: string;
+            /**
+             * Limited As New
+             * @description The smaller limits of a new buyer hold for this account now (D-108, D-212).
+             * @default false
+             */
+            limited_as_new: boolean;
             /** Name */
             name: string | null;
             /**
