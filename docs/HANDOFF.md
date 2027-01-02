@@ -102,7 +102,7 @@ the checks actually printed.
 
 Part 1 of the founder's request of 2 January 2027. Branch `claude/vigilant-davinci-l6yr4f`. **Nothing deployed. No migration.** Details and the minutes: `docs/DECISIONS.md`, D-214.
 
-**For the next engineer:** a new check of the rehearsal goes under a `section` and ends in `pass`, `fail` or `check`; the guard `.github/scripts/rehearsal_pieces.py` reads the script itself and wants each such place from at least one piece, so there is no list to keep. A section that only some pieces need stands behind `runs_here`. One piece alone: `rehearse.sh --piece server`, `launch` or `gone`; without it, all of it. A new browser journey belongs into part 6 of `journeys.yml`, which has most room. The times of the API tests are in `.github/scripts/api-test-timings.json`; measure them anew when one part is much slower than the others.
+**For the next engineer:** a new check of the rehearsal goes under a `section` and says with `pass`, `check` or `refuse` that it went well (one that can only `fail` is not missed when it does not run); the guard `.github/scripts/rehearsal_pieces.py` reads the script itself and wants each such place from at least one piece, so there is no list to keep. A section that only some pieces need stands behind `runs_here`. One piece alone: `rehearse.sh --piece server`, `launch` or `gone`; without it, all of it. A new browser journey belongs into part 6 of `journeys.yml`, which has most room. The times of the API tests are in `.github/scripts/api-test-timings.json`; measure them anew when one part is much slower than the others.
 
 # Part 213 — Room on the checkout for people without an account (2 January 2027, D-213)
 

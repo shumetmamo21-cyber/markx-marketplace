@@ -130,9 +130,9 @@ def test_the_script_has_what_it_had_and_every_section_writes_itself_down() -> No
     text = SCRIPT.read_text(encoding="utf-8")
     pieces, sections, checks = guard.asked_for(text)
     assert pieces == ["server", "launch", "gone"]
-    # As many as on main before the pieces (22 and 214), and one more for the piece `gone`.
+    # As many as on main before the pieces (22 and 214), and five more: two for the piece `gone`, and three that said only when they failed.
     assert len(sections) >= 22
-    assert len(checks) >= 215
+    assert len(checks) >= 219
     assert not re.search(r'^\s*echo "== ', text, re.MULTILINE), "a section the guard does not see"
     # Each piece is one block, and nothing that checks stands outside of them.
     blocks = re.findall(r"^if runs_here ([a-z ]+); then$", text, re.MULTILINE)

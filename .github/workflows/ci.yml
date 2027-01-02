@@ -655,8 +655,8 @@ jobs:
   # and a book of the play's own is laid beside MarkX at the end of each day. One week with every
   # change of the code; the whole month whenever main changes, and by hand.
   #
-  # D-214: the month in four pieces at the same time (two since D-196). One of two had come to 33 of the
-  # 40 minutes that it may take. Each piece is a whole market for the whole month and has a quarter of the orders
+  # D-214: the month in six pieces at the same time (two since D-196). One of two had come to 33 of the
+  # 40 minutes that it may take. Each piece is a whole market for the whole month and has a sixth of the orders
   # (`play/calendar.py`), so what is laid beside each other is more than before, not less.
   play:
     name: A market, played (${{ matrix.piece == 'week' && 'one week' || format('the whole month, piece {0}', matrix.piece) }})
@@ -668,7 +668,7 @@ jobs:
       # A piece that fails never stops the others: all say what they found.
       fail-fast: false
       matrix:
-        piece: ${{ fromJSON(github.event_name == 'pull_request' && '["week"]' || '["1/4", "2/4", "3/4", "4/4"]') }}
+        piece: ${{ fromJSON(github.event_name == 'pull_request' && '["week"]' || '["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]') }}
     defaults:
       run:
         working-directory: apps/api

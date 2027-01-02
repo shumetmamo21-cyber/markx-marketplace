@@ -13,11 +13,11 @@ export function deliveryLabel(t: Pick<Messages, "checkout">, method: string): st
   return (t.checkout as Record<string, string>)[`method_${method}`] ?? method;
 }
 
-/** How a part of an order is paid, in words. Cash for goods the buyer
- * collects is paid at the shop, not at a door. */
 /** What a way to pay is called: only these words of the checkout (D-214). */
 export type PayWords = { checkout: Pick<Messages["checkout"], Extract<keyof Messages["checkout"], `pay_${string}`>> };
 
+/** How a part of an order is paid, in words. Cash for goods the buyer
+ * collects is paid at the shop, not at a door. */
 export function paymentLabel(t: PayWords, method: string, delivery: string): string {
   const words: Record<string, string> = t.checkout;
   return (method === "cash" && delivery === "shop_collection" ? words.pay_cash_shop : words[`pay_${method}`]) ?? method;

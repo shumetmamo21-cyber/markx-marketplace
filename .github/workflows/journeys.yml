@@ -197,8 +197,8 @@ jobs:
       # pages it saw: 230 on 28 December 2026, and 212 on fresh demo data. "How far MarkX is from real
       # customers" reads the rules and the corrections of the Amharic. "Browsing" needs the reviews, the
       # product that nobody sells and the shops' own listings; "The staff area on a phone" the reports and
-      # the request; "What a link that is sent shows" the newest products. It is the longest part: what
-      # does not need to be here belongs into another one.
+      # the request; "What a link that is sent shows" the newest products. What does not need to be
+      # here belongs into another one.
       #
       # Part 5 (D-214): what came with D-208 to D-212: many buyers behind one address, sizes, posts, and every
       # form with each field wrong once. They need Telegram or nothing, and nothing from another journey.
@@ -535,7 +535,7 @@ jobs:
       # phone, and gets a new authenticator by a link after losing the old one. It
       # makes a member of staff of its own; the demo administrator keeps their keys.
       - name: Staff change their own password and authenticator
-        if: matrix.part == 3
+        if: matrix.part == 6
         working-directory: apps/web
         run: node e2e/staff-keys.mjs "$RUNNER_TEMP/shots"
 
@@ -551,7 +551,7 @@ jobs:
       # more who does it: in the same place, with what was typed, and once for several steps. The others
       # are told. It has staff, an application and names of its own, and puts back what it changes.
       - name: Important steps ask once more, and others hear of them
-        if: matrix.part == 3
+        if: matrix.part == 6
         working-directory: apps/web
         run: node e2e/important-steps.mjs "$RUNNER_TEMP/shots"
 
@@ -561,7 +561,7 @@ jobs:
       # approve the shop. It leaves that shop in the demo data. The two other engines and the
       # small, slow phone do the same in "Main journeys" below.
       - name: A shop applies in one sitting, and staff check it on a phone
-        if: matrix.part == 3
+        if: matrix.part == 6
         working-directory: apps/web
         run: node e2e/apply-in-one-sitting.mjs "$RUNNER_TEMP/shots"
 

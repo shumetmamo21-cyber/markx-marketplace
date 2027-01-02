@@ -1842,6 +1842,22 @@ if [[ -n "$piece" ]]; then
   else
     fail "the server before the loss"; tail -40 "$work/before-the-loss.txt"
   fi
+  # And after a whole copy of its database the machine grew and shrank again, so that what brings it back reads a
+  # log with two new starts of the database in it, and with the numbers of a bigger one.
+  for _ in $(seq 60); do
+    [[ "$(launch_compose exec -T backup python -c "import json; print(json.load(open('/backups/minutes/state.json')).get('base_at') or '')" 2>/dev/null)" ]] && break
+    sleep 5
+  done
+  a_machine_with 3920
+  if run_launch "$work/before-the-loss.txt" \
+    && [[ "$(launch_compose exec -T postgres psql -U postgres -qAtc 'show max_connections')" == 130 ]] \
+    && a_machine_with 1990 && run_launch "$work/before-the-loss.txt" \
+    && [[ "$(launch_compose exec -T postgres psql -U postgres -qAtc 'show max_connections')" != 130 ]] && site_is_at "$launch_host"; then
+    pass "before the loss its machine was larger for a while, after the whole copy of its database"
+  else
+    fail "a larger machine before the loss"; tail -40 "$work/before-the-loss.txt"
+  fi
+  a_machine_with 1990
 fi
 # -- 11c. the last minutes, and the machine is gone (D-198) ------------------------------------
 
@@ -1876,7 +1892,8 @@ with session_scope() as db:
 with session_scope() as db:
     print("deleted", service.do_due(db, now))
 DELETED
-grep -qx "deleted 1" "$work/deleted.txt" && [[ "$(signs_in chaltu)" == 401 ]] || { fail "an account is deleted"; cat "$work/deleted.txt"; }
+grep -qx "deleted 1" "$work/deleted.txt" && [[ "$(signs_in chaltu)" == 401 ]] && pass "somebody had the own account deleted" \
+  || { fail "an account is deleted"; cat "$work/deleted.txt"; }
 for _ in $(seq 24); do launch_compose logs backup 2>/dev/null | grep -q "the list of who was deleted: arrived" && break; sleep 5; done
 launch_compose logs backup 2>/dev/null | grep -q "the list of who was deleted: arrived" \
   && pass "who was deleted is written down beside the backups" || { fail "the list of who was deleted"; launch_compose logs --tail 30 backup; }
@@ -1903,9 +1920,9 @@ with session_scope() as db:
     print("counted on" if db.scalar(select(Store.id).where(Store.logo_key == key)) else "unknown", public.exists(logo_file(key)))
 LOGO
 }
-[[ "$(a_logo given)" == "counted on True" ]] || fail "a shop with a logo"
+[[ "$(a_logo given)" == "counted on True" ]] && pass "a shop has a logo" || fail "a shop with a logo"
 sleep 180
-[[ "$(a_logo changed)" == "counted on False" ]] || fail "the logo is changed"
+[[ "$(a_logo changed)" == "counted on False" ]] && pass "and changes it in the minutes that are lost" || fail "the logo is changed"
 new_account bereket >/dev/null
 lost_at=$SECONDS
 # The machine, its disk, its certificates and its settings are gone; the founder has the key, Google the store.

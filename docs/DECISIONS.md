@@ -19630,9 +19630,9 @@ On `main` at `823070ac` four checks came near the time that GitHub gives them: t
 
 ### 2. What changed
 
-- **The rehearsal runs in three pieces at the same time** (`rehearse.sh --piece server|launch|gone`), each on a machine of its own with a stack of its own. `server`: configuration, deployment, the proxy, backups, rollback, failed updates. `launch`: the launch script, email, the domain, a website that hangs, a bigger machine. `gone`: the last minutes, the machine that is gone, and ready-made images, on a server that the same launch made and that was given email and a domain before, as it had in the one run. Without a piece all of it runs one after another, as before.
-- **A guard finds what did not run** (`.github/scripts/rehearsal_pieces.py`, "every check ran"). Each piece writes down what it checked. The guard reads the script itself for its sections and for each place that checks something, 215 of them, and fails when a piece is missing or stopped, when a section ran in no piece, when no piece came to a check, and when one failed. Nobody keeps a list. CI's one result waits for it.
-- **The month is played in four pieces** instead of two. Each is a whole market for the whole month, with every shop, all goods and the same troubles, and has a quarter of the orders; together they play each way at least four times, as the two did. Each product is laid beside the book on every second day in each of them, as before.
+- **The rehearsal runs in three pieces at the same time** (`rehearse.sh --piece server|launch|gone`), each on a machine of its own with a stack of its own. `server`: configuration, deployment, the proxy, backups, rollback, failed updates. `launch`: the launch script, email, the domain, a website that hangs, a bigger machine. `gone`: the last minutes, the machine that is gone, and ready-made images, on a server that the same launch made, and that was given email, a domain and for a while a larger machine before it is lost, as it had in the one run. Without a piece all of it runs one after another, as before.
+- **A guard finds what did not run** (`.github/scripts/rehearsal_pieces.py`, "every check ran"). Each piece writes down what it checked. The guard reads the script itself for its sections and for each place that checks something, 219 of them, and fails when a piece is missing or stopped, when a section ran in no piece, when no piece came to a check, and when one failed. Nobody keeps a list. CI's one result waits for it.
+- **The month is played in six pieces** instead of two. Each is a whole market for the whole month, with every shop, all goods and the same troubles, and has a sixth of the orders; together they play each way at least six times, where the two did it four times. Each product is laid beside the book on every third day in each of them, so on each day in two of them, where it was one.
 - **The API tests run in twelve parts** instead of eight, dealt out by times measured on 2 January 2027; those in use were of 25 December. Their own guard is as it was.
 - **The browser journeys run in six parts** instead of four. Part 5 has what came with D-208 to D-212, part 6 what needs nothing from another journey and has most room. Their own guard is as it was.
 - **A shop's page of an order with an open problem weighs 207.3 KB** before pictures, 168.8 KB of it script; it weighed 211.8 and 172.0. It carried the forms with which a buyer answers, every word of the buyer's checkout for the names of five ways to pay, and what a new product needs, for the sake of two dates. Nothing on the page looks or works differently, and every other order of a shop is lighter too. It is weighed with the others now, at the moment at which the shop has to answer, when it is at its heaviest.
@@ -19647,7 +19647,7 @@ MINUTES
 
 | | Value | Why |
 | --- | --- | --- |
-| P-214-1 | The rehearsal in three pieces, the month in four, the API tests in twelve, the journeys in six | Each needs at most two thirds of its time, also on one of GitHub's slow machines. More pieces would wait for each other: twenty run at the same moment |
+| P-214-1 | The rehearsal in three pieces, the month in six, the API tests in twelve, the journeys in six | Each needs at most two thirds of its time, also on one of GitHub's slow machines. More pieces would wait for each other: twenty run at the same moment |
 | P-214-2 | The guard of the rehearsal warns, and does not fail, when a piece needs more than 26 minutes | Two thirds of its 40. A slow machine must not fail a correct change |
 
 ### 5. Existing tests that were changed
@@ -19657,7 +19657,7 @@ None holds another rule about MarkX; they hold how the checks are shared out, wh
 | Test | Why |
 | --- | --- |
 | `test_d125_tests_in_parts.py` | Twelve parts instead of eight, and it misses each of the twelve; the one result also fails when the rehearsal or its new guard failed, was stopped or was left out |
-| `test_d196_the_month_in_pieces.py` | Four pieces instead of two; it also holds that each way is played four times, as before, and each product laid beside the book on every day in two of them |
+| `test_d196_the_month_in_pieces.py` | Six pieces instead of two; it also holds that each way is played at least four times, as before, and each product laid beside the book on every day in two of them |
 | `account-and-seller-centre.mjs` | One page more is weighed |
 
 None checks less than before.

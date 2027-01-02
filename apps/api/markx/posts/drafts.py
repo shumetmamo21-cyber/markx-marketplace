@@ -232,6 +232,8 @@ def open_photo(
     try:
         return get_private_storage().get(row.small_key)
     except StoredFileMissing:
+        # Unless the draft went in this very moment, somebody has lost a file: the log says so.
+        logger.warning("the small photo %s of a draft is not in the store", photo_id)
         raise gone from None
 
 

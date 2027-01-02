@@ -215,7 +215,7 @@ backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
 ## Room in the checks (2 January 2027, D-214)
 
-Part 1 of the founder's request of 2 January 2027. Branch `claude/vigilant-davinci-l6yr4f`, from `main` at `823070ac`. **No migration, nothing deployed.** The rehearsal runs in three pieces at the same time, the month in four, the API tests in twelve parts and the browser journeys in six; guards find what did not run. A shop's page of an order with an open problem weighs 207 KB instead of 212 and is weighed from now on. The minutes before and after, and the founder's decisions of this request, stand in `docs/DECISIONS.md`, D-214.
+Part 1 of the founder's request of 2 January 2027. Branch `claude/vigilant-davinci-l6yr4f`, from `main` at `823070ac`. **No migration, nothing deployed.** The rehearsal runs in three pieces at the same time, the month in six, the API tests in twelve parts and the browser journeys in six; guards find what did not run. A shop's page of an order with an open problem weighs 207 KB instead of 212 and is weighed from now on. The minutes before and after, and the founder's decisions of this request, stand in `docs/DECISIONS.md`, D-214.
 
 ## Room on the checkout for people without an account (2 January 2027, D-213)
 

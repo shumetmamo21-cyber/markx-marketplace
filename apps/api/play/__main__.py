@@ -1,4 +1,4 @@
-"""`python -m play --week`, `--month`, or a quarter of its orders, `--month 1/4` to `4/4`: exit 1 when the book and MarkX do not say the same."""
+"""`python -m play --week`, `--month`, or a sixth of its orders, `--month 1/6` to `6/6`: exit 1 when the book and MarkX do not say the same."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ def main() -> int:
     how.add_argument("--week", action="store_true", help="the last week of the month, short")
     how.add_argument(
         "--month", nargs="?", const="all", choices=["all", *PIECES],
-        help="the whole month; 1/4 to 4/4 are the pieces that GitHub plays at the same time",
+        help="the whole month; 1/6 to 6/6 are the pieces that GitHub plays at the same time",
     )  # fmt: skip
     chosen = parser.parse_args()
 

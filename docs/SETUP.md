@@ -55,7 +55,7 @@ uv run alembic upgrade head  # creates the tables
 
 ```bash
 uv run pytest                # every test, against the real database
-uv run python -m play --week # a market, played for a week, and its book (D-170); --month for all of it, --month 1/4 to 4/4 as GitHub does (D-214)
+uv run python -m play --week # a market, played for a week, and its book (D-170); --month for all of it, --month 1/6 to 6/6 as GitHub does (D-214)
 uv run python -m play.many   # a copy with 1,000 shops and 100,000 products (D-193); then play.many_times measures it
 uv run ruff check .          # lint
 uv run ruff format --check . # formatting
@@ -822,15 +822,15 @@ week (D-081, D-084).
 
 Since 2 January 2027 they run there in six parts, each on a machine of its own with everything fresh. Which journey runs in which part
 stands in `.github/workflows/journeys.yml` alone, and the three sentences at its top say how a new one gets its place. A guard fails when a
-journey of `e2e` did not run or ran too often. To ask it on a laptop, unpack `journeys-ran-1` to `-4` of a run into one folder:
+journey of `e2e` did not run or ran too often. To ask it on a laptop, unpack `journeys-ran-1` to `-6` of a run into one folder:
 
 ```bash
 python3 .github/scripts/journey_parts.py --journeys apps/web/e2e --ran FOLDER
 ```
 
-The pictures and logs of a run are kept for a week as `journeys-part-1` to `-4`. Unpacked into one folder they are the one folder `shots` as
-before, and `logs/part-1` to `logs/part-4`:
+The pictures and logs of a run are kept for a week as `journeys-part-1` to `-6`. Unpacked into one folder they are the one folder `shots` as
+before, and `logs/part-1` to `logs/part-6`:
 
 ```bash
-for part in 1 2 3 4; do unzip -oq "journeys-part-$part.zip" -d pictures; done
+for part in 1 2 3 4 5 6; do unzip -oq "journeys-part-$part.zip" -d pictures; done
 ```

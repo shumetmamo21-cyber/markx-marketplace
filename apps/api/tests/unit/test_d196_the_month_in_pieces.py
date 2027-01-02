@@ -31,8 +31,8 @@ def test_the_pieces_together_are_at_least_the_month() -> None:
         assert replace(piece, each_way=3, a_day=16, seed=170, goods_on=None) == MONTH
     # Each way as often as the two halves played it before (D-214): four times.
     assert sum(piece.each_way for piece in PIECES.values()) >= 4
-    # Each product on every day, in two of the four.
-    assert sorted(piece.goods_on or 0 for piece in PIECES.values()) == [0, 0, 1, 1]
+    # Each product on every day (D-214): each piece has every third one, and two of the six have each.
+    assert sorted(piece.goods_on or 0 for piece in PIECES.values()) == [0, 0, 1, 1, 2, 2]
 
 
 def test_main_plays_every_piece_and_a_pull_request_the_week() -> None:
