@@ -246,18 +246,23 @@ def cart_item_count(db: Session, user_id: uuid.UUID | None, token: str | None) -
     it is opened and the visitor's lines have moved into it, by the same
     rules (`merge_anonymous_cart`)."""
 
-    def lines(owner: ColumnElement[bool]) -> list[tuple[uuid.UUID, int]]:
+    def lines(
+        owner: ColumnElement[bool], gone: Collection[uuid.UUID] = ()
+    ) -> list[tuple[uuid.UUID, int]]:
         rows = db.execute(
             select(CartItem.offer_id, CartItem.quantity, CartItem.unit_seen)
             .join(Cart, Cart.id == CartItem.cart_id)
-            .where(owner)
+            .join(Offer, Offer.id == CartItem.offer_id)
+            .where(owner, *([Offer.seller_id.not_in(gone)] if gone else []))
             .order_by(CartItem.created_at)
         ).all()
         return [(offer_id, units.things([(many, unit)])) for offer_id, many, unit in rows]
 
     held = dict(lines(Cart.user_id == user_id)) if user_id is not None else {}
     if token:
-        for offer_id, quantity in lines(Cart.anon_token_hash == hash_token(token)):
+        visitors = Cart.anon_token_hash == hash_token(token)
+        gone = hidden.of(db, hidden.Owner(user_id=user_id)).shops if user_id is not None else ()
+        for offer_id, quantity in lines(visitors, gone):
             if offer_id in held:
                 held[offer_id] = max(held[offer_id], quantity)
             elif len(held) < MAX_CART_LINES:

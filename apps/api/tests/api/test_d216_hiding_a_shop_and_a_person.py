@@ -353,4 +353,7 @@ def test_after_signing_in_the_cart_has_nothing_of_a_hidden_shop(bazaar: Bazaar) 
         "/auth/email/sign-in", json={"email": "cart@example.com", "password": PASSWORD}
     )
     assert signed.status_code == 200, signed.text
+    # The number in the page's head says the same before the cart is opened and after.
+    counted = visitor.get("/cart/count").json()
     assert [group["store_slug"] for group in visitor.get("/cart").json()["groups"]] == ["beta"]
+    assert visitor.get("/cart/count").json() == counted == {"items": 1}
