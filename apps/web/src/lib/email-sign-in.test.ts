@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
-import { emailProblem, hintFor, recoverWords, recoveryCodeDigits, registerWords, shownAs, signInWords } from "./email-sign-in";
+import { addEmailWords, emailProblem, hintFor, recoverWords, recoveryCodeDigits, registerWords, settingsWords, shownAs, signInWords } from "./email-sign-in";
 import { BRAND } from "@/lib/brand";
 
 /** A source file of the app, under src/. */
@@ -222,5 +222,15 @@ describe("where a second account could start by accident, the page says so first
       expect(messages.email.changeForgotNoTelegram.trim()).not.toBe("");
       expect(messages.email.changeForgotNoTelegram).not.toMatch(/Telegram|ቴሌግራም/);
     }
+  });
+  it("go to the account page for an address that is missing, or for the one that is there, and never both", () => {
+    const [without, having] = [addEmailWords(am.email), settingsWords(am.email)];
+    expect(JSON.stringify(without)).not.toContain(am.email.changeTitle);
+    expect(JSON.stringify(having)).not.toContain(am.email.added);
+    // What the forms of `EmailSettings` read, all of it.
+    const forms = read("components", "EmailSettings.tsx");
+    const adds = forms.slice(forms.indexOf("export function AddEmailForm"), forms.indexOf("/** Email me the link"));
+    for (const [, word] of adds.matchAll(/\be\.([a-zA-Z]+)/g)) expect(without, word).toHaveProperty(word!);
+    for (const [, word] of forms.replace(adds, "").matchAll(/(?<![a-z])(?:e|t\.email)\.([a-zA-Z]+)/g)) expect(having, word).toHaveProperty(word!);
   });
 });

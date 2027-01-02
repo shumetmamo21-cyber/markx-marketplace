@@ -62,9 +62,11 @@ const CONFIRM = [
   "confirmLead", "confirm", "confirming", "confirmDone", "confirmDoneLead", "confirmSignIn", "confirmNoAddress", "confirmNoLink", "signInInstead", "toAccount", "askingLink", "askNewLink",
   "tooShort", "pausedFor", "botCheck",
 ] as const;
-// The settings of the account page (D-119, D-122).
+// The settings of the account page (D-119, D-122): for an account without an address, and for one that has it.
+// The page is nearly full, and nobody needs both.
+const ADD_EMAIL = ["email", "password", "passwordHint", "add", "added", "tooShort", "pausedFor", "botCheck"] as const;
 const SETTINGS = [
-  "email", "password", "passwordHint", "add", "added", "sendConfirm", "confirmSent", "change", "changed", "changeTitle", "currentPassword", "changeWithTelegram",
+  "password", "passwordHint", "sendConfirm", "confirmSent", "change", "changed", "changeTitle", "currentPassword", "changeWithTelegram",
   "newEmail", "correctLead", "correct", "correctSent",
   "newPassword", "changeForgot", "changeForgotNoTelegram", "changeForgotEmail", "forgot",
   "tooShort", "pausedFor", "botCheck",
@@ -78,6 +80,7 @@ export type RecoverWords = Pick<EmailWords, (typeof RECOVER)[number]>;
 export type ForgotWords = Pick<EmailWords, (typeof FORGOT)[number]>;
 export type ResetWords = Pick<EmailWords, (typeof RESET)[number]>;
 export type ConfirmWords = Pick<EmailWords, (typeof CONFIRM)[number]>;
+export type AddEmailWords = Pick<EmailWords, (typeof ADD_EMAIL)[number]>;
 export type SettingsWords = Pick<EmailWords, (typeof SETTINGS)[number]>;
 
 function pick<K extends keyof EmailWords>(e: EmailWords, keys: readonly K[]): Pick<EmailWords, K> {
@@ -90,6 +93,7 @@ export const recoverWords = (e: EmailWords): RecoverWords => pick(e, RECOVER);
 export const forgotWords = (e: EmailWords): ForgotWords => pick(e, FORGOT);
 export const resetWords = (e: EmailWords): ResetWords => pick(e, RESET);
 export const confirmWords = (e: EmailWords): ConfirmWords => pick(e, CONFIRM);
+export const addEmailWords = (e: EmailWords): AddEmailWords => pick(e, ADD_EMAIL);
 export const settingsWords = (e: EmailWords): SettingsWords => pick(e, SETTINGS);
 
 /** A recovery code as typed or read out on the phone: digits only, at most

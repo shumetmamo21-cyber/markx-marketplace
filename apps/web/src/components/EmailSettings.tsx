@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
-import { emailProblem, hintFor, type SettingsWords } from "@/lib/email-sign-in";
+import { type AddEmailWords, emailProblem, hintFor, type SettingsWords } from "@/lib/email-sign-in";
 import { type ErrorTexts, fill, type Locale } from "@/lib/i18n";
 import { BUTTON, BUTTON_QUIET, FIELD, LINK } from "@/lib/ui";
 
@@ -25,7 +25,7 @@ type T = ErrorTexts & { email: SettingsWords };
 
 /** `leaves`: the account that has an address needs this form no more, so the
  * words stand above it (`Notices`). */
-function SettingsForm({ t, label, done, onSubmit, children, quiet = false, leaves = false }: { t: T; label: string; done: string; onSubmit: (form: FormData) => Promise<{ error?: unknown }>; children?: ReactNode; quiet?: boolean; leaves?: boolean }) {
+function SettingsForm({ t, label, done, onSubmit, children, quiet = false, leaves = false }: { t: Parameters<typeof emailProblem>[0]; label: string; done: string; onSubmit: (form: FormData) => Promise<{ error?: unknown }>; children?: ReactNode; quiet?: boolean; leaves?: boolean }) {
   const { busy, act } = useActing();
   const say = useSay();
   const [message, setMessage] = useState<{ ok: boolean; text: string; code: string } | null>(null);
@@ -75,7 +75,7 @@ function value(form: FormData, name: string): string {
 
 /** An address and a password for an account that has none. `lang`: the
  * language that comes first in the email that confirms the address. */
-export function AddEmailForm({ lang, t, minLength }: { lang: Locale; t: T; minLength: number }) {
+export function AddEmailForm({ lang, t, minLength }: { lang: Locale; t: ErrorTexts & { email: AddEmailWords }; minLength: number }) {
   const e = t.email;
   const hint = hintFor(e, minLength);
   return (
