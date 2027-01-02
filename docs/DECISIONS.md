@@ -19588,6 +19588,7 @@ One person's late orders come as one message each; after an exchange the shop's 
 | --- | --- |
 | `buying-words.test.ts`, `checkout-parts.test.ts` | "None is left" and "not enough left" are two things now |
 | `account-and-seller-centre.mjs` | What has to be answered first at the checkout is named with its version |
+| `apply-in-one-sitting.mjs` | It waits until the phone has put back the account that was typed, which on a slow phone is a moment after the page stands there. Without that wait it looked too early about once in sixty times. It still fails when the account is lost |
 | `test_d148_today.py` (one test) | "Today" has two things more, and the test reads both |
 
 None checks less than before.
