@@ -9,7 +9,8 @@ the days themselves, however few orders they have, so the stories are shared out
 piece is a whole market for the whole month, with every shop, all goods and the same three troubles,
 and a sixth of the orders; together they play each way at least six times. Orders, money, news and
 everything that staff see are laid beside the book every day in each; each product of each shop on
-every third day, so that two of the six do it on each day.
+every third day, so that two of the six do it on each day. Three of them go on for five weeks, until the bills
+are paid and the next ones are made; the other three have more orders, and end with the last of them.
 """
 
 from __future__ import annotations
@@ -46,6 +47,8 @@ class Plan:
     # On which days every single product is laid beside the book: every one, or every third, of
     # which this piece has the first, the second or the last (0, 1, 2).
     goods_on: int | None = None
+    # Whether it goes on until the bills of the month are paid and those of the next one are made.
+    until_the_bills: bool = True
 
 
 MONTH = Plan(
@@ -53,8 +56,13 @@ MONTH = Plan(
 )
 PIECES = {
     f"{number}/6": replace(
-        MONTH, each_way=1, a_day=4, seed=MONTH.seed + number - 1, goods_on=number % 3
-    )
+        MONTH,
+        each_way=1,
+        a_day=3 if number % 2 else 5,
+        seed=MONTH.seed + number - 1,
+        goods_on=number % 3,
+        until_the_bills=bool(number % 2),
+    )  # fmt: skip
     for number in range(1, 7)
 }
 WEEK = Plan(
