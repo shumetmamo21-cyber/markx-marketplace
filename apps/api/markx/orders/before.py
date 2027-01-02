@@ -134,7 +134,8 @@ def room_of(
         "words": words,
         "confirm": limits.steps(None, language) if asks else None,
         # Once it is confirmed: which number has to stand in the order.
+        # Not to somebody from whom the shop takes nothing: no number helps there (D-216).
         "confirmed": limits.STEPS["confirmed_before"][language].format(ending=number.ending(proved))
-        if proved is not None
+        if proved is not None and (shop is None or shop[1])
         else None,
     }

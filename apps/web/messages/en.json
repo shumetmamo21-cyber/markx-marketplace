@@ -424,7 +424,7 @@
     "stopsCollect": "You can also pick up everything at the shop in {town}.",
     "problem_choice": "This product comes in several sizes or colours now. Choose yours.",
     "problem_not_here": "This is sold on the website alone, and not in the app or inside Telegram. Take it out to order the rest, or open your cart in the browser.",
-    "problem_refused": "This shop takes no orders from you. Remove this to order the rest."
+    "problem_refused": "This shop takes no orders from you. Remove this. You can order from other shops."
   },
   "checkout": {
     "title": "Checkout",

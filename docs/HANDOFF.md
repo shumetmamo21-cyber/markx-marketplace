@@ -98,6 +98,14 @@ the checks actually printed.
 
 ---
 
+# Part 216 — Saying no to somebody (2 January 2027, D-216)
+
+Part 3 of the founder's request of 2 January 2027. Branch `claude/vigilant-davinci-l6yr4f-part3`. **Migration 0087. Nothing deployed.**
+
+**For the founder, in plain words:** at the foot of each order stands "Take no more orders from this buyer, or report them", and in the shop's menu "Orders you do not take". In the staff area "Shut out by shops" shows buyers from whom three shops take nothing; both numbers stand in "Settings". Nothing happens by itself.
+
+**For the next engineer:** what somebody has hidden is known for the whole request, down to the last query (`saying_no/hidden.py`, as `core/shell.py` does it for digital goods). **Every new list that buyers see needs one of its conditions:** `not_hidden` for a shop, `readable` for what people write, `still_there` for products. The home page is kept for everybody for some seconds; whoever has hidden something gets one of their own (`hidesSomething`). Who a shop refuses is asked in one place (`saying_no/refusals.py`), for the cart, `GET /checkout/room`, the quote and the order. A typed number counts only where the account has no confirmed one: else it says who gets the goods, and not who orders.
+
 # Part 215 — A buyer may order what the shop has (2 January 2027, D-215)
 
 Part 2 of the founder's request of 2 January 2027. Branch `claude/vigilant-davinci-l6yr4f-part2`. **Migration 0086. Nothing deployed.**

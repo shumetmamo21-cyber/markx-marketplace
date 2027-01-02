@@ -40,18 +40,19 @@ export function BringBack({ of, about, main = false, t }: { of: { id: string } |
 /** What was just done, above the list: a shop was hidden on its own page, or something came back. */
 export function HiddenNews({ shopDone, isBack }: { /** With {shop} in it. */ shopDone: string; isBack: string }) {
   const line = useRef<HTMLParagraphElement>(null);
-  const [words, setWords] = useState("");
+  const [news, setNews] = useState<{ words: string } | null>(null);
   useEffect(() => {
-    const shop = justDone("shop-hidden");
-    const say = (text: string) => {
-      setWords(text);
+    const say = (words: string) => {
+      setNews({ words });
       tellNextPage(null);
-      requestAnimationFrame(() => line.current?.focus());
     };
+    const shop = justDone("shop-hidden");
     if (shop !== null) say(shopDone.replace("{shop}", shop));
     const heard = () => say(isBack);
     window.addEventListener("markx:brought-back", heard);
     return () => window.removeEventListener("markx:brought-back", heard);
   }, [shopDone, isBack]);
-  return words ? <p ref={line} tabIndex={-1} role="status" className="font-semibold text-highland wrap-anywhere">{words}</p> : null;
+  // Said again, it is heard again: each is news of its own.
+  useEffect(() => line.current?.focus(), [news]);
+  return news ? <p ref={line} tabIndex={-1} role="status" className="font-semibold text-highland wrap-anywhere">{news.words}</p> : null;
 }

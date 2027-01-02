@@ -233,7 +233,7 @@ dialog.side-menu::backdrop {
 }
 /* What somebody wrote whom this person has just hidden (D-216): only the line that says so stays. */
 li[data-gone] > :not(:has([data-hide-person])):not([data-hide-person]),
-li[data-gone] > * > :not(:has([data-hide-person])):not([data-hide-person]) {
+li[data-gone] > :not([data-hide-person]) > :not(:has([data-hide-person])):not([data-hide-person]) {
   display: none;
 }
 

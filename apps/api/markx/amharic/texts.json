@@ -651,7 +651,7 @@
 {"part": 1, "am": "ሁሉንም {town} ካለው ሱቅ መውሰድም ይችላሉ።", "en": "You can also pick up everything at the shop in {town}.", "where_am": "ቅርጫትዎ፣ ማዘዣ፣ እና ሌሎች ገጾች", "where_en": "Your cart, Checkout, and other pages"},
 {"part": 1, "am": "ይህ ዕቃ አሁን በተለያየ መጠን ወይም ቀለም ይመጣል። የእርስዎን ይምረጡ።", "en": "This product comes in several sizes or colours now. Choose yours.", "where_am": "ቅርጫትዎ፣ ማዘዣ፣ እና ሌሎች ገጾች", "where_en": "Your cart, Checkout, and other pages"},
 {"part": 1, "am": "ይህ የሚሸጠው በድረ-ገጹ ላይ ብቻ ነው፤ በመተግበሪያውም ሆነ በቴሌግራም ውስጥ አይሸጥም። የቀረውን ለማዘዝ ያውጡት፣ ወይም ቅርጫትዎን በአሳሽ (browser) ይክፈቱ።", "en": "This is sold on the website alone, and not in the app or inside Telegram. Take it out to order the rest, or open your cart in the browser.", "where_am": "ቅርጫትዎ", "where_en": "Your cart"},
-{"part": 1, "am": "ይህ ሱቅ ከእርስዎ ትዕዛዝ አይቀበልም። የቀረውን ለማዘዝ ይህን ያስወግዱ።", "en": "This shop takes no orders from you. Remove this to order the rest.", "where_am": "ቅርጫትዎ", "where_en": "Your cart"},
+{"part": 1, "am": "ይህ ሱቅ ከእርስዎ ትዕዛዝ አይቀበልም። ይህን ያስወግዱ። ከሌሎች ሱቆች ማዘዝ ይችላሉ።", "en": "This shop takes no orders from you. Remove this. You can order from other shops.", "where_am": "ቅርጫትዎ", "where_en": "Your cart"},
 {"part": 1, "am": "ይመልከቱ", "en": "View", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
 {"part": 1, "am": "ያሳወቁት ችግር ተልኳል። የ[[brand:am]] ሰራተኞች በ48 ሰዓት ውስጥ ይወስናሉ።", "en": "Your report was sent. [[brand]] staff will decide within 48 hours.", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
 {"part": 1, "am": "የቆዩ ትዕዛዞች", "en": "Older orders", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},

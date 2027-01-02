@@ -128,7 +128,9 @@ def test_a_number_without_an_account_is_refused_wherever_it_is_typed(bazaar: Baz
     assert _quote(elsewhere, bazaar, phone="0911777002").status_code == 200
     # Confirmed in this browser, it is known before anything is typed.
     _confirm(elsewhere, "251911777001")
-    assert _room(elsewhere, offer_id=bazaar.a128["id"])["words"] == [NO]
+    told = _room(elsewhere, offer_id=bazaar.a128["id"])
+    # And no word that the number would help, or has to stand in the order.
+    assert (told["words"], told["confirm"], told["confirmed"]) == ([NO], None, None)
 
 
 def test_whoever_asked_there_asks_nothing_more_and_orders_nothing(bazaar: Bazaar) -> None:
