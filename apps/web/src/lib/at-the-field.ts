@@ -3,6 +3,7 @@
 //
 // It hears two things: a browser that finds a field empty or too short before anything is sent, whose own words
 // would be in the language of the browser; and the API's refusal, which names the field (`at_the_field.py`).
+import { typedSantim } from "./amounts";
 import type { FieldWords } from "./at-the-field-words";
 
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
@@ -224,6 +225,16 @@ export async function heard(control: Control): Promise<void> {
   say(all.filter((one) => (one as HTMLInputElement).type !== "radio" || (!groups.has(one.name) && groups.add(one.name))).map((one) => [one, inWords(known, ofTheBrowser(one))]));
 }
 
+/** Something else stands in the field than what was sent: on a slow phone it was put right while the words were
+ * on their way. They would say of a good answer that it is wrong, and go with the next tap, which would then
+ * land beside its button (D-215). */
+function putRight(control: Control, sent: unknown): boolean {
+  if (typeof sent !== "number" && (typeof sent !== "string" || !sent.trim())) return false;
+  const now = control.value.trim();
+  const written = control.tagName !== "SELECT" && !["checkbox", "radio", "file"].includes((control as HTMLInputElement).type);
+  return written && now !== String(sent).trim() && Number(now) !== Number(sent) && typedSantim(now, { price: true }) !== Number(sent);
+}
+
 /** Whether every field that the API named was found. */
 export async function refused({ error, sent }: FromTheApi, form: ParentNode): Promise<boolean> {
   const { code, details } = (error as { error?: { code?: string; details?: { fields?: Refused[] } } } | undefined)?.error ?? {};
@@ -235,7 +246,7 @@ export async function refused({ error, sent }: FromTheApi, form: ParentNode): Pr
   for (const one of details.fields) {
     const control = fieldFor(form, one.field, sent) ?? fieldFor(document, one.field, sent);
     if (!control) all = false;
-    else if (!found.has(control)) found.set(control, inWords(known, kindAt(control, one), code));
+    else if (!putRight(control, sentAt(sent, one.field.split(".").filter(Boolean))) && !found.has(control)) found.set(control, inWords(known, kindAt(control, one), code));
   }
   say([...found]);
   return all;

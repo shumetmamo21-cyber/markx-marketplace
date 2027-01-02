@@ -29,8 +29,8 @@ export function QuantityField({ value, onPick, busy = false, describedBy, unit, 
       <span className="inline-flex items-center rounded-card border border-line bg-white">
         <button type="button" aria-label={t.fewer} aria-describedby={describedBy} disabled={busy || !good || now <= 1} onClick={() => take(now - 1)} className={STEP}>−</button>
         <input
-          type="text" inputMode="numeric" autoComplete="off" maxLength={3} aria-label={unit ? `${t.quantity} (${unit})` : t.quantity} aria-describedby={describedBy} readOnly={busy} value={typed ?? value}
-          onChange={(event) => setTyped(event.target.value.replace(/\D/g, ""))}
+          type="text" inputMode="numeric" autoComplete="off" aria-label={unit ? `${t.quantity} (${unit})` : t.quantity} aria-describedby={describedBy} readOnly={busy} value={typed ?? value}
+          onChange={(event) => setTyped(event.target.value.replace(/\D/g, "").slice(0, 3))}
           onFocus={(event) => event.target.select()}
           onBlur={leave}
           onKeyDown={(event) => {

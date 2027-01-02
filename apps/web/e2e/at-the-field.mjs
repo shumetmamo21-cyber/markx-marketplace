@@ -161,6 +161,19 @@ async function look(page, who, path, { before, name, at: at_, button: pressed_, 
             if (other.type === 'checkbox' && other.required) await page.evaluate((look_) => { const one = document.querySelector(`[data-look-field="${look_}"]`); if (!one.checked) one.click(); }, `${form.at}-${other.n}`);
           }
           await put(page, form, field, value);
+          // How many (D-215): what is no number goes back to what stood there as soon as the field is left, so
+          // nothing wrong is ever sent, and there is nothing to say.
+          const stands = await page.evaluate((look_) => {
+            const one = document.querySelector(`[data-look-field="${look_}"]`);
+            return one?.closest('[data-quantity]') ? one.value : null;
+          }, `${form.at}-${field.n}`);
+          if (stands !== null) {
+            page.off('request', note);
+            page.off('response', noted);
+            if (stands === field.value && /^[1-9]\d{0,2}$/.test(stands) && !sent.length) passed.push(title);
+            else failures.push(`${title}: ${JSON.stringify({ stands, before: field.value, sent })}`);
+            continue;
+          }
           const button = pressed_ ? page.getByRole('main').getByRole('button', { name: pressed_[lang], exact: true }).first() : page.locator(`form[data-look="${form.at}"] button[type=submit], form[data-look="${form.at}"] button:not([type])`).first();
           await button.waitFor({ timeout: 6_000 }).catch(() => undefined);
           let pressed = false;
@@ -464,6 +477,32 @@ for (let n = 0; n < 3; n += 1) {
 go_();
 await guest.waitForTimeout(600);
 await one(guest, 'pressed three times, and the words came then', 'query', t.atField.missing);
+
+// The same for what the API refused: the price is put right while the words are on their way (D-215). Said
+// afterwards they would be wrong, and would go with the next tap, which then lands beside its button.
+shut();
+await shop.route('**/field-words/**', async (route) => { await gate; await route.continue(); });
+for (const right of [true, false]) {
+  await shop.goto(`${BASE}/en/seller/${id}/delivery`);
+  await shop.waitForLoadState('networkidle');
+  await chosen(shop, 'own', 'none');
+  await chosen(shop, 'other', 'all');
+  const price = shop.locator('[data-field="others.fee_santim"]');
+  await price.fill('90,000');
+  await shop.locator('[data-field="others.days"]').fill('4');
+  await send(shop, t.sending.save);
+  await shop.getByRole('main').getByRole('alert').first().waitFor();
+  if (right) await price.fill('250');
+  // The sentence of the form itself stands at the field too while the price is too high.
+  await shop.evaluate(() => document.querySelectorAll('[data-birr-problem]').forEach((one) => one.removeAttribute('data-birr-problem')));
+  go_();
+  await shop.waitForTimeout(600);
+  const said = await shop.locator('[data-said-at-the-field]').count();
+  expect(said === (right ? 0 : 1), `the words came after the price was ${right ? 'put right' : 'left as it was'}: ${said} at the field`);
+  shut();
+}
+go_();
+await shop.unroute('**/field-words/**');
 
 // What was typed for a product comes back with "back", also where the browser brings a part of it by itself.
 await product_({ quantity: '7' });
