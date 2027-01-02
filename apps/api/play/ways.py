@@ -1222,7 +1222,8 @@ def _guest_collects(s: Stage) -> Story:
     yield from _packed(s, part)
     where = s.acts.where_to_fetch(part)
     assert where["address"], where
-    assert where["week"], where
+    # Every shop that has said its hours, and not the one from before there were any (D-171).
+    assert (where["week"] is not None) == part.shop.says_hours, where
     yield s.later(hours=(1, 5))
     s.acts.types_code(part)
     s.acts.writes_payment(part)
