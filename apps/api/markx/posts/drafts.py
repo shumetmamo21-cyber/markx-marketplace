@@ -220,13 +220,19 @@ def open_photo(
         .join(BroughtPost, BroughtPost.id == BroughtPhoto.post_id)
         .where(BroughtPhoto.id == photo_id)
     ).first()
+    gone = NotFound("photo_not_found", "That photo was not found.")
     if row is None or row.small_key is None:
-        raise invalid
+        # The link was right, for this very person: the draft has become a product meanwhile, or went, while
+        # the page that showed it was still fetching its photos (D-214). Nothing is refused to anybody.
+        raise gone
     try:
         seller_membership(db, viewer, row.seller_id, SellerCapability.MANAGE_OFFERS)
     except AppError:
         raise invalid from None
-    return get_private_storage().get(row.small_key)
+    try:
+        return get_private_storage().get(row.small_key)
+    except StoredFileMissing:
+        raise gone from None
 
 
 def page(

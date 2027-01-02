@@ -820,7 +820,7 @@ week (D-081, D-084).
 
 #### In parts at the same time (D-178)
 
-Since 28 December 2026 they run there in four parts, each on a machine of its own with everything fresh. Which journey runs in which part
+Since 2 January 2027 they run there in six parts, each on a machine of its own with everything fresh. Which journey runs in which part
 stands in `.github/workflows/journeys.yml` alone, and the three sentences at its top say how a new one gets its place. A guard fails when a
 journey of `e2e` did not run or ran too often. To ask it on a laptop, unpack `journeys-ran-1` to `-4` of a run into one folder:
 

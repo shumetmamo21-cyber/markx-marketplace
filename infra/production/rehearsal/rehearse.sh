@@ -186,6 +186,11 @@ prefix="markx-rehearsal"
 compose() {
   docker compose "${compose_files[@]}" --env-file "$MARKX_COMPOSE_ENV" "$@"
 }
+# Images from somebody else's server: asked for again when it does not answer.
+fetch() {
+  "$repo/.github/scripts/try_again.sh" docker compose "${compose_files[@]}" --env-file "$MARKX_COMPOSE_ENV" \
+    pull --quiet "$@"
+}
 
 passed=0
 failed=0
@@ -378,9 +383,7 @@ build_began=$SECONDS
 compose build api web backup
 build_took=$((SECONDS - build_began))
 
-# From somebody else's server: asked again when it does not answer.
-"$repo/.github/scripts/try_again.sh" docker compose "${compose_files[@]}" --env-file "$MARKX_COMPOSE_ENV" \
-  pull --quiet postgres minio proxy
+fetch postgres minio proxy
 # What deploy.sh puts there before it starts the database (D-198).
 install -d -m 755 "$config/database"; install -m 755 "$prod"/../postgres/{archive.sh,alive.sh,pg_hba.conf} "$config/database/"
 compose up -d --wait postgres
@@ -1268,9 +1271,8 @@ set +e # here too every check runs and is reported, whatever an earlier one did
 
 section "the launch script (D-111), twice, with stand-ins for Google, Telegram and Let's Encrypt"
 if [[ -n "$piece" ]]; then
-  # The pieces beside this one fetch them too; from somebody else's server, so it is asked again.
-  MARKX_RELEASE=none "$repo/.github/scripts/try_again.sh" docker compose "${compose_files[@]}" \
-    --env-file "$MARKX_COMPOSE_ENV" pull --quiet postgres proxy
+  # The pieces beside this one fetch them too.
+  MARKX_RELEASE=none fetch postgres proxy
 fi
 compose --profile migrate down -v --remove-orphans >/dev/null 2>&1 || true
 unset MARKX_PROXY_SOURCE_DIR # the launch has a copy of the code of its own

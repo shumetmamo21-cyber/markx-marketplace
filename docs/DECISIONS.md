@@ -19606,3 +19606,62 @@ None checks less than before.
 **How it stays right.** A test follows the calls of the API from everything that this page asks for, and none of the refusals on the way may be left out (`test_d204_the_words_of_refusals.py`). Where it is not plain that a refusal stands only elsewhere, its words stayed.
 
 **Still near the limit:** the account page, a shop's form for a new product, and a shop's page of photos, at 208 to 209 KB.
+
+## D-214 Room in the checks (the founder's request of 2 January 2027, part 1)
+
+**Asked for by the founder on 2 January 2027,** as part 1 of four and a last check. Branch `claude/vigilant-davinci-l6yr4f`. **Changes** D-125, D-178 and D-196 (how the checks are shared out), D-091 (the rehearsal) and D-209 (the forms at a problem). **No migration. Nothing deployed;** no account, no paid resource, no money.
+
+### 0. What the founder decided on 2 January 2027
+
+- MarkX is a real marketplace, complete from end to end. Exact comes before quick.
+- **Somebody who is new** may order for at most 50,000 birr, and for up to 200,000 birr once the own number is confirmed in Telegram.
+- **Whoever has confirmed the number** may order as many pieces as the shop has. Five pieces of one product and ten of one shop (P-099-3, P-099-4) hold from now on only for people whose number nobody has confirmed.
+- **Whoever is new and has confirmed the number,** with the account or for this order, may have three open orders at a time, like everybody else. It was one (P-108-3). For a number that nobody has confirmed it stays one.
+- **A person can hide a shop, and what another person writes. A shop can stop taking orders from a buyer.** It changes P-204-4, because Google Play asks for it.
+- **MarkX asks a shop for its bank account only on the day on which it pays something out.** Today it holds no money.
+- Every other PROVISIONAL value of D-208 to D-212 is accepted as it is.
+- **The live site has three other values than the code:** a shop has one hour to answer an order, it is reminded after half an hour, and ten people may work in a shop's team. They are settings; the values in the code stay as they are.
+- **Selling without a trade licence** stays switched off until a lawyer has said yes.
+- The name is still open.
+
+### 1. What there was
+
+On `main` at `823070ac` four checks came near the time that GitHub gives them: the rehearsal took 33.7 of 40 minutes, one piece of the played month 32.8 of 40, two of the eight parts of the API tests 16.2 and 16.9 minutes, where their guard warns at 15, and one part of the browser journeys 25.5 of 30. The next parts of the work would have been stopped by the clock, and not by a fault.
+
+### 2. What changed
+
+- **The rehearsal runs in three pieces at the same time** (`rehearse.sh --piece server|launch|gone`), each on a machine of its own with a stack of its own. `server`: configuration, deployment, the proxy, backups, rollback, failed updates. `launch`: the launch script, email, the domain, a website that hangs, a bigger machine. `gone`: the last minutes, the machine that is gone, and ready-made images, on a server that the same launch made and that was given email and a domain before, as it had in the one run. Without a piece all of it runs one after another, as before.
+- **A guard finds what did not run** (`.github/scripts/rehearsal_pieces.py`, "every check ran"). Each piece writes down what it checked. The guard reads the script itself for its sections and for each place that checks something, 215 of them, and fails when a piece is missing or stopped, when a section ran in no piece, when no piece came to a check, and when one failed. Nobody keeps a list. CI's one result waits for it.
+- **The month is played in four pieces** instead of two. Each is a whole market for the whole month, with every shop, all goods and the same troubles, and has a quarter of the orders; together they play each way at least four times, as the two did. Each product is laid beside the book on every second day in each of them, as before.
+- **The API tests run in twelve parts** instead of eight, dealt out by times measured on 2 January 2027; those in use were of 25 December. Their own guard is as it was.
+- **The browser journeys run in six parts** instead of four. Part 5 has what came with D-208 to D-212, part 6 what needs nothing from another journey and has most room. Their own guard is as it was.
+- **A shop's page of an order with an open problem weighs 207.3 KB** before pictures, 168.8 KB of it script; it weighed 211.8 and 172.0. It carried the forms with which a buyer answers, every word of the buyer's checkout for the names of five ways to pay, and what a new product needs, for the sake of two dates. Nothing on the page looks or works differently, and every other order of a shop is lighter too. It is weighed with the others now, at the moment at which the shop has to answer, when it is at its heaviest.
+- **One thing was counted wrong:** the rehearsal ended with "170 passed" where 254 checks had passed, because one of its checks used the same word for a number of its own. No check was lost by it.
+- **A photo of a draft that has just become a product is "not there", and no longer "refused".** The page with a shop's drafts (D-210) fetches its photos while the worker puts the drafts up; whoever had the right link was answered 403 in that moment. Found because one journey failed on it once; it was not run again until it was understood.
+
+### 3. The minutes, before and after
+
+MINUTES
+
+### 4. PROVISIONAL values
+
+| | Value | Why |
+| --- | --- | --- |
+| P-214-1 | The rehearsal in three pieces, the month in four, the API tests in twelve, the journeys in six | Each needs at most two thirds of its time, also on one of GitHub's slow machines. More pieces would wait for each other: twenty run at the same moment |
+| P-214-2 | The guard of the rehearsal warns, and does not fail, when a piece needs more than 26 minutes | Two thirds of its 40. A slow machine must not fail a correct change |
+
+### 5. Existing tests that were changed
+
+None holds another rule about MarkX; they hold how the checks are shared out, which is what changed here.
+
+| Test | Why |
+| --- | --- |
+| `test_d125_tests_in_parts.py` | Twelve parts instead of eight, and it misses each of the twelve; the one result also fails when the rehearsal or its new guard failed, was stopped or was left out |
+| `test_d196_the_month_in_pieces.py` | Four pieces instead of two; it also holds that each way is played four times, as before, and each product laid beside the book on every day in two of them |
+| `account-and-seller-centre.mjs` | One page more is weighed |
+
+None checks less than before.
+
+### 6. New tests
+
+`tests/api/test_d214_a_photo_that_went.py` (1): the right link after the draft became a product, another person's link, and a changed one. `tests/unit/test_d214_the_rehearsal_in_pieces.py` (13): the guard with a piece that is missing, a check that nobody came to, one that failed, one that was stopped; the real script, that nothing in it checks outside of a piece; and the workflow.
