@@ -624,7 +624,7 @@ try {
   await setStock(shelf.reserved);
   arrive();
   await soFar.getByRole('button', { name: 'Review' }).tap();
-  await bar.getByRole('alert').filter({ hasText: `${phone}: ` }).waitFor();
+  await bar.getByRole('alert').filter({ hasText: `${phone} (${which}): ` }).waitFor();
   await setStock(shelf.on_hand);
   await page.goto(`${BASE}/en/cart`);
   await toReview();
