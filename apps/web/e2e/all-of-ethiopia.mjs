@@ -22,7 +22,7 @@ import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, birr, caller, expect, fits, main, nothingElseWentWrong, PHONE, proveStaff, signIn, signInStaff, watch } from './phone.mjs';
+import { accessible, BASE, birr, caller, expect, fits, main, nothingElseWentWrong, painted, PHONE, proveStaff, signIn, signInStaff, watch } from './phone.mjs';
 import { choosePlace } from './place.mjs';
 import { BRAND, SHORT, messages } from './name.mjs';
 
@@ -215,8 +215,7 @@ try {
   // Drawn here: a woven scarf with coloured bands, and a cup of clay.
   const drawn = async (inside) => {
     const board = await browser.newPage({ viewport: { width: 640, height: 640 } });
-    await board.setContent(`<body style="margin:0;background:#f4f1ea"><svg viewBox="0 0 640 640" width="640" height="640">${inside}</svg></body>`);
-    const picture = await board.screenshot();
+    const picture = await painted(board, `<body style="margin:0;background:#f4f1ea"><svg viewBox="0 0 640 640" width="640" height="640">${inside}</svg></body>`);
     await board.close();
     return picture;
   };

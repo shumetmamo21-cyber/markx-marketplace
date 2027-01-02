@@ -279,3 +279,19 @@ export async function weigh(browser, state, path) {
 }
 /** "/am/account 209.8 KB, script 169.1 KB". */
 export const weightOf = ({ path, all, script }) => `${path.replace(/[0-9a-f-]{36}/g, '…')} ${all.toFixed(1)} KB, script ${script.toFixed(1)} KB`;
+
+/** A photo that a journey paints itself, as from a camera. Chromium has nothing to take a picture of before the
+ * page has been on the screen once ("Unable to capture screenshot"), which happens in the first moment after its
+ * start: so the painting is on the screen first. */
+export async function painted(page, html, options = {}) {
+  await page.setContent(html);
+  await page.evaluate(() => new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen))));
+  for (let left = 3; ; left -= 1) {
+    try {
+      return await page.screenshot(options);
+    } catch (error) {
+      if (!left || !`${error}`.includes('Unable to capture screenshot')) throw error;
+      await page.waitForTimeout(250);
+    }
+  }
+}

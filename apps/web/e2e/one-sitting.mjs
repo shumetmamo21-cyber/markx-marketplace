@@ -25,7 +25,7 @@ import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, expect, fits, main, nothingElseWentWrong, PHONE, same, watch } from './phone.mjs';
+import { accessible, BASE, caller, expect, fits, main, nothingElseWentWrong, painted, PHONE, same, watch } from './phone.mjs';
 import { messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -49,8 +49,7 @@ try {
   // What a phone's camera gives: larger than MarkX keeps, each of another colour.
   const studio = await (await browser.newContext({ viewport: { width: 1000, height: 750 } })).newPage();
   const photo = async (name, colour) => {
-    await studio.setContent(`<body style="margin:0;background:#e9e4da;display:grid;place-items:center;height:100vh"><svg width="620" height="560" viewBox="0 0 62 56"><path d="M20 18v-6a11 11 0 0122 0v6" fill="none" stroke="${colour}" stroke-width="3"/><rect x="5" y="17" width="52" height="36" rx="5" fill="${colour}"/><rect x="5" y="17" width="52" height="13" rx="5" fill="#0003"/><rect x="28" y="27" width="6" height="7" rx="1.5" fill="#d9b45b"/></svg></body>`);
-    return { name: `${name}.jpg`, mimeType: 'image/jpeg', buffer: await studio.screenshot({ type: 'jpeg', quality: 90 }) };
+    return { name: `${name}.jpg`, mimeType: 'image/jpeg', buffer: await painted(studio, `<body style="margin:0;background:#e9e4da;display:grid;place-items:center;height:100vh"><svg width="620" height="560" viewBox="0 0 62 56"><path d="M20 18v-6a11 11 0 0122 0v6" fill="none" stroke="${colour}" stroke-width="3"/><rect x="5" y="17" width="52" height="36" rx="5" fill="${colour}"/><rect x="5" y="17" width="52" height="13" rx="5" fill="#0003"/><rect x="28" y="27" width="6" height="7" rx="1.5" fill="#d9b45b"/></svg></body>`, { type: 'jpeg', quality: 90 }) };
   };
   const [black, grey, blue, brown, red] = [await photo('black', '#1c1c1c'), await photo('grey', '#777777'), await photo('blue', '#1f4fb0'), await photo('brown', '#7a4a22'), await photo('red', '#b3231d')];
 
