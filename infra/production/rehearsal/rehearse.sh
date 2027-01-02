@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The local rehearsal of a production deployment (D-091).
 #
-#   sudo -E infra/production/rehearsal/rehearse.sh            (CI, a laptop)
+#   sudo -E infra/production/rehearsal/rehearse.sh            (all of it: a laptop)
+#   sudo -E infra/production/rehearsal/rehearse.sh --piece server|launch|gone   (CI, D-214)
 #   MARKX_BUILD_CA=/path/ca.crt sudo -E .../rehearse.sh      (behind a TLS-inspecting proxy)
 #
 # It builds the production images and runs the PRODUCTION Compose file and
@@ -127,6 +128,22 @@ fi
 # D-170: `rehearse.sh --crowd` deploys the same stack, held to the live server's memory and
 # processor, and lets many people in at the same moment (crowd.sh). Nothing else is checked then.
 crowd=""
+# D-214: the rehearsal had grown to 34 of the 40 minutes that CI gives it. It runs in three pieces at the
+# same time, each on a machine of its own: `server` is sections 2 to 10; `launch` is section 11 to 11b2;
+# `gone` is 11c and 12, on a server that the same launch made. Without a piece all of it runs, one after
+# another. What a piece checks it writes down ($MARKX_REHEARSAL_RECORD), and
+# .github/scripts/rehearsal_pieces.py compares that with everything that this file checks.
+pieces=(server launch gone)
+piece=""
+if [[ "${1:-}" == --piece ]]; then
+  piece="${2:-}"
+  printf '%s\n' "${pieces[@]}" | grep -qxF -- "$piece" || { echo "which piece? one of: ${pieces[*]}" >&2; exit 2; }
+fi
+runs_here() { # piece...: whether this run has that piece (a run without a piece has them all)
+  local one; [[ -z "$piece" ]] && return 0
+  for one in "$@"; do [[ "$one" == "$piece" ]] && return 0; done
+  return 1
+}
 if [[ "${1:-}" == --crowd ]]; then
   crowd=1
   # While it is built and deployed it may use both processors; the crowd then finds it as the
@@ -169,11 +186,20 @@ prefix="markx-rehearsal"
 compose() {
   docker compose "${compose_files[@]}" --env-file "$MARKX_COMPOSE_ENV" "$@"
 }
+# Images from somebody else's server: asked for again when it does not answer.
+fetch() {
+  "$repo/.github/scripts/try_again.sh" docker compose "${compose_files[@]}" --env-file "$MARKX_COMPOSE_ENV" \
+    pull --quiet "$@"
+}
 
 passed=0
 failed=0
-pass() { echo "PASS  $*"; passed=$((passed + 1)); }
-fail() { echo "FAIL  $*"; failed=$((failed + 1)); }
+record="${MARKX_REHEARSAL_RECORD:-/dev/null}"
+note() { printf '%s\t%s\n' "$1" "$2" >> "$record"; }
+[[ "$record" == /dev/null ]] || { mkdir -p "$(dirname "$record")"; : > "$record"; note piece "${piece:-all}"; }
+section() { echo "== $*"; note section "$*"; }
+pass() { echo "PASS  $*"; passed=$((passed + 1)); note PASS "${*//[$'\t\n']/ }"; }
+fail() { echo "FAIL  $*"; failed=$((failed + 1)); note FAIL "${*//[$'\t\n']/ }"; }
 check() { # description, command...
   local what="$1"; shift
   if "$@" >/dev/null 2>&1; then pass "$what"; else fail "$what"; fi
@@ -333,9 +359,10 @@ leaks_none() { # file: none of this run's secrets appears in it
   local s; for s in "${secrets_of_this_run[@]}"; do ! grep -qF -- "$s" "$1" || return 1; done
 }
 
+if runs_here server; then
 # -- 2. configuration -------------------------------------------------------------
 
-echo "== configuration"
+section "configuration"
 examples="$work/examples"; mkdir -p "$examples"
 for f in "$prod"/env/*.env.example; do cp "$f" "$examples/$(basename "$f" .example)"; done
 sed -i "s|^MARKX_CONFIG_DIR=.*|MARKX_CONFIG_DIR=$examples|" "$examples/compose.env"
@@ -351,14 +378,12 @@ refuse "deploy.sh check refuses a backup RECOVERY key on the server" "$prod/depl
 rm -f "$config/stray-recovery.key"
 
 export MARKX_RELEASE=rehearsal-1
-echo "== build (this takes a few minutes)"
+section "build (this takes a few minutes)"
 build_began=$SECONDS
 compose build api web backup
 build_took=$((SECONDS - build_began))
 
-# From somebody else's server: asked again when it does not answer.
-"$repo/.github/scripts/try_again.sh" docker compose "${compose_files[@]}" --env-file "$MARKX_COMPOSE_ENV" \
-  pull --quiet postgres minio proxy
+fetch postgres minio proxy
 # What deploy.sh puts there before it starts the database (D-198).
 install -d -m 755 "$config/database"; install -m 755 "$prod"/../postgres/{archive.sh,alive.sh,pg_hba.conf} "$config/database/"
 compose up -d --wait postgres
@@ -408,7 +433,7 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 
-echo "== deploy.sh deploy rehearsal-1"
+section "deploy.sh deploy rehearsal-1"
 if "$prod/deploy.sh" deploy rehearsal-1 > "$work/deploy.txt" 2>&1; then
   pass "deploy.sh deploy: build, preflight, backup, migration, start, verify"
 else
@@ -427,7 +452,7 @@ fi
 # From here on every check runs and is reported, whatever an earlier one did.
 set +e
 
-echo "== isolation"
+section "isolation"
 published=""
 for s in $(compose ps --services); do
   ports="$(docker inspect "$(compose ps -q "$s")" --format '{{range $p, $b := .NetworkSettings.Ports}}{{if $b}}{{$p}} {{end}}{{end}}')"
@@ -460,7 +485,7 @@ for s in api worker web proxy backup; do
   [[ "$ro" == true ]] && pass "$s has a read-only root file system" || fail "$s root file system is writable"
 done
 
-echo "== containers (D-103)"
+section "containers (D-103)"
 for s in postgres api worker web proxy backup; do
   limits="$(docker inspect "$(compose ps -q "$s")" --format '{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.PidsLimit}}')"
   read -r memory cpus pids <<<"$limits"
@@ -487,7 +512,7 @@ refuse "the worker cannot read the certificate's private key" compose exec -T wo
 
 # -- 5. the proxy -----------------------------------------------------------------
 
-echo "== the proxy"
+section "the proxy"
 cacert="$tls/fullchain.pem"
 url="https://$host:$https_port"
 code() { https -o /dev/null -w '%{http_code}' "$@"; }
@@ -609,17 +634,17 @@ grep -q ' 429' <<<"$codes" && pass "the edge rate limit answers 429 to a burst o
 turned="$(psql_markx "select count(*) from people_refused where rule = 'front_door'")"
 [[ "$turned" == 1 ]] && pass "whoever is turned away at the front door is counted, once" || fail "counted at the front door: $turned"
 # A flood costs the API next to nothing: ten at once and two a second of an address are passed on.
-passed="$(psql_markx "select coalesce(sum(times), 0) from people_refused where rule = 'front_door'")"
+turned_away="$(psql_markx "select coalesce(sum(times), 0) from people_refused where rule = 'front_door'")"
 away="$(grep -o '[0-9]* 429' <<<"$codes" | cut -d' ' -f1)"
-(( passed >= 1 && passed <= 40 && passed * 3 < ${away:-0} )) \
-  && pass "of $away who were turned away at once the API was asked only $passed times" \
-  || fail "the API was asked $passed times for ${away:-no} refusals at the front door"
+(( turned_away >= 1 && turned_away <= 40 && turned_away * 3 < ${away:-0} )) \
+  && pass "of $away who were turned away at once the API was asked only $turned_away times" \
+  || fail "the API was asked $turned_away times for ${away:-no} refusals at the front door"
 [[ "$(code "$url/api/v1/door")" == 404 ]] && pass "nobody else asks at the door's own address" || fail "the door's own address answers"
 [[ "$(code -X POST -H "X-MarkX-Website: 1" "$url/api/v1/website/hung")" == 404 ]] && pass "and nobody from outside says that the website hung (D-211)" || fail "somebody from outside can say that the website hung"
 
 # -- 6. health, migrations, backups ------------------------------------------------
 
-echo "== health, migrations, backups"
+section "health, migrations, backups"
 for _ in $(seq 1 30); do
   [[ "$(docker inspect "$(compose ps -q worker)" --format '{{.State.Health.Status}}')" == healthy ]] && break; sleep 3
 done
@@ -670,7 +695,7 @@ fi
 
 # -- 6b. alerts that do not need the server, and the secrets copy (D-105) ----------------
 
-echo "== alerts without the application, the secrets copy (D-105)"
+section "alerts without the application, the secrets copy (D-105)"
 # BK-5: deploy.sh pipes the settings and the certificate key into the backup
 # image, which encrypts them to the recovery key's public half and puts the
 # copy in the bucket too.
@@ -769,7 +794,7 @@ refuse "the recovery script refuses a socket folder that is not its own" \
 
 # -- 7. the certificate (D-103) ------------------------------------------------------
 
-echo "== the certificate"
+section "the certificate"
 served_serial() {
   openssl s_client -connect "127.0.0.1:$https_port" -servername "$host" </dev/null 2>/dev/null \
     | openssl x509 -noout -serial 2>/dev/null
@@ -875,7 +900,7 @@ fi
 
 # -- 8. rollback, with MARKX_IMAGE_PREFIX set (D-103) ----------------------------------
 
-echo "== rollback"
+section "rollback"
 image_of() { docker inspect "$(compose ps -q "$1")" --format '{{.Config.Image}}'; }
 release_images_of() { echo "$(image_of api) $(image_of worker) $(image_of web) $(image_of backup)"; }
 images_of_release() { echo "$prefix/api:$1 $prefix/api:$1 $prefix/web:$1 $prefix/backup:$1"; }
@@ -905,7 +930,7 @@ export MARKX_RELEASE=rehearsal-2
 
 # -- 8b. the front door's settings (D-145) -----------------------------------------------
 
-echo "== the front door's settings"
+section "the front door's settings"
 door_status() { "$prod/deploy.sh" status > "$work/status-door.txt" 2>&1; grep -q "$1" "$work/status-door.txt"; }
 check "deploy.sh status says that the front door runs with the settings of the code" \
   door_status "^front door: it runs with the settings of the code here"
@@ -954,7 +979,7 @@ docker tag "$prefix/backup:rehearsal-1" "$prefix/backup:rehearsal-2"
 
 # -- 9. a release that fails its checks after the migration (D-103) -------------------
 
-echo "== a failed update"
+section "a failed update"
 # A broken release: the same code, except that its API never becomes ready.
 # Only its build context differs (a copy of apps/api, given to deploy.sh as
 # one more Compose file), so the running services are not touched by it.
@@ -1077,7 +1102,7 @@ fi
 # compatible rollback above left MARKX_ALLOW_NEWER_SCHEMA=true in api.env and
 # the database carries a change rehearsal-2 does not know (rehearsal_newer).
 
-echo "== the setting left on"
+section "the setting left on"
 running_release_line="$(tail -1 "$config/releases.log" | cut -d' ' -f2-)"
 "$prod/deploy.sh" deploy rehearsal-5 > "$work/deploy-5.txt" 2>&1 && st=0 || st=$?
 if [[ $st -ne 0 ]] && grep -q "MARKX_ALLOW_NEWER_SCHEMA is on in $config/api.env" "$work/deploy-5.txt" \
@@ -1219,7 +1244,7 @@ fi
 
 # -- 10. shutdown ------------------------------------------------------------------
 
-echo "== shutdown"
+section "shutdown"
 for s in proxy web api worker backup postgres; do
   id="$(compose ps -q "$s")"
   started=$(date +%s)
@@ -1230,6 +1255,10 @@ for s in proxy web api worker backup postgres; do
   if [[ "$exit_code" != 137 ]]; then pass "$s stops on SIGTERM in ${took}s (exit $exit_code)"; else fail "$s was killed after ${took}s"; fi
 done
 
+fi # the piece `server` ends here
+
+if runs_here launch gone; then
+set +e # here too every check runs and is reported, whatever an earlier one did
 # -- 11. the launch on the Google Cloud server (D-111) ----------------------------------
 # infra/production/launch.sh, run twice as on markx-server, against this
 # machine's Docker, with stand-ins for Google (its storage API and metadata
@@ -1240,7 +1269,11 @@ done
 # script does there: Google with no key, the bot check off, the backup's
 # retention check, the real launch's memory limits.
 
-echo "== the launch script (D-111), twice, with stand-ins for Google, Telegram and Let's Encrypt"
+section "the launch script (D-111), twice, with stand-ins for Google, Telegram and Let's Encrypt"
+if [[ -n "$piece" ]]; then
+  # The pieces beside this one fetch them too.
+  MARKX_RELEASE=none fetch postgres proxy
+fi
 compose --profile migrate down -v --remove-orphans >/dev/null 2>&1 || true
 unset MARKX_PROXY_SOURCE_DIR # the launch has a copy of the code of its own
 launch="$work/launch"; mkdir -p "$launch"
@@ -1502,6 +1535,48 @@ all_limits
   && pass "the long-running services' memory limits add up to $((total / 1048576)) MiB (an e2-small has 2 GB and 4 GB of swap)" \
   || fail "memory limits: $counted of 6 services running, $((total / 1048576)) MiB in all"
 
+# What both pieces need: a mail server, a domain, and how the site is asked at either address.
+# A mail server that takes mail only encrypted (STARTTLS) and signed in, with
+# a certificate of this run's authority for its own name.
+mail_host=mail.markx-rehearsal.test
+mail_box=notify@markx-rehearsal.test
+mail_reader=founder@example.com
+# Sixteen letters, as an app password is; api.env gets them as they are shown
+# to people, in groups of four.
+mail_pw="$(head -c 400 /dev/urandom | base64 -w0 | tr -dc 'a-z' | cut -c1-16)"
+mail_pw_shown="${mail_pw:0:4} ${mail_pw:4:4} ${mail_pw:8:4} ${mail_pw:12:4}"
+mail="$launch/mail"; mkdir -p "$mail/taken"; chmod 777 "$mail/taken"
+printf '%s\n' "$mail_pw" > "$mail/password"
+openssl req -newkey rsa:2048 -nodes -subj "/CN=$mail_host" -keyout "$mail/key.pem" -out "$mail/req.csr" 2>/dev/null
+printf 'subjectAltName=DNS:%s\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' "$mail_host" > "$mail/ext"
+openssl x509 -req -in "$mail/req.csr" -CA "$ca/ca.crt" -CAkey "$ca/ca.key" -CAcreateserial \
+  -days 30 -extfile "$mail/ext" -out "$mail/certificate.pem" 2>/dev/null
+cp "$ca/ca.crt" "$mail/authority.pem"
+chmod 644 "$mail/key.pem" "$mail/certificate.pem" "$mail/authority.pem" "$mail/password"
+docker run -d --rm --name markx-rehearsal-mail --network "$standins_net" --network-alias "$mail_host" \
+  -v "$repo/apps/api/tests/standins:/standins:ro" -v "$mail:/mail" "$python_image" \
+  python /standins/smtp.py --listen 0.0.0.0:587 --address "$mail_box" --password-file /mail/password \
+  --certificate /mail/certificate.pem --key /mail/key.pem --mail-dir /mail/taken >/dev/null
+for _ in $(seq 1 30); do docker logs markx-rehearsal-mail 2>&1 | grep -q "mail stand-in on" && break; sleep 1; done
+own=abuvo-rehearsal.test
+: > "$launch/names"
+cat > "$launch/leads-to" <<STANDIN
+#!/usr/bin/env bash
+# Where a name leads, from a list that the rehearsal writes: the world's name servers know no such name.
+sed -n "s/^\$1 //p" "$launch/names"
+STANDIN
+chmod 755 "$launch/leads-to"
+launch_deploy() { env "${launch_env[@]}" MARKX_COMPOSE_ENV="$launch_etc/compose.env" MARKX_LAUNCH_CACERT="$ca/ca.crt" \
+  "$launch/opt-markx/infra/production/deploy.sh" "$@"; }
+at() { # address, path, curl's options...
+  local name="$1" path="$2"; shift 2
+  curl -sS --noproxy '*' --cacert "$ca/ca.crt" --resolve "$name:$https_port:127.0.0.1" "$@" "https://$name:$https_port$path"
+}
+site_is_at() { [[ "$(sed -n 's/^MARKX_SITE_HOSTNAME=//p' "$launch_etc/compose.env")" == "$1" ]] \
+  && [[ "$(at "$1" /api/v1/healthz/ready)" == *'"status":"ready"'* ]]; }
+fi # what the pieces `launch` and `gone` share ends here
+
+if runs_here launch; then
 # Twice: nothing made again, nothing overwritten, the same certificate. The chat of the
 # alarms is written in by hand between the two, as the architect does (D-150).
 sed -i '/^MARKX_ALERT_TELEGRAM_CHAT_ID=/d' "$launch_etc/api.env"
@@ -1537,32 +1612,10 @@ grep -q "THE 'ARE YOU A PERSON' CHECK (TURNSTILE) IS OFF" "$work/launch-status.t
 
 # -- 12. email on that server (D-122), as docs/DEPLOYMENT.md, "Email", says ------------------
 
-echo "== email (D-122): the four settings by hand, a test email, the launch once more"
+section "email (D-122): the four settings by hand, a test email, the launch once more"
 offers_email() { https_launch "https://$launch_host:$https_port/api/v1/auth/email"; }
 [[ "$(offers_email)" == *'"on":false'* ]] && pass "email is off after the launch: the site offers no link by email" \
   || fail "email after the launch: $(offers_email)"
-# A mail server that takes mail only encrypted (STARTTLS) and signed in, with
-# a certificate of this run's authority for its own name.
-mail_host=mail.markx-rehearsal.test
-mail_box=notify@markx-rehearsal.test
-mail_reader=founder@example.com
-# Sixteen letters, as an app password is; api.env gets them as they are shown
-# to people, in groups of four.
-mail_pw="$(head -c 400 /dev/urandom | base64 -w0 | tr -dc 'a-z' | cut -c1-16)"
-mail_pw_shown="${mail_pw:0:4} ${mail_pw:4:4} ${mail_pw:8:4} ${mail_pw:12:4}"
-mail="$launch/mail"; mkdir -p "$mail/taken"; chmod 777 "$mail/taken"
-printf '%s\n' "$mail_pw" > "$mail/password"
-openssl req -newkey rsa:2048 -nodes -subj "/CN=$mail_host" -keyout "$mail/key.pem" -out "$mail/req.csr" 2>/dev/null
-printf 'subjectAltName=DNS:%s\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' "$mail_host" > "$mail/ext"
-openssl x509 -req -in "$mail/req.csr" -CA "$ca/ca.crt" -CAkey "$ca/ca.key" -CAcreateserial \
-  -days 30 -extfile "$mail/ext" -out "$mail/certificate.pem" 2>/dev/null
-cp "$ca/ca.crt" "$mail/authority.pem"
-chmod 644 "$mail/key.pem" "$mail/certificate.pem" "$mail/authority.pem" "$mail/password"
-docker run -d --rm --name markx-rehearsal-mail --network "$standins_net" --network-alias "$mail_host" \
-  -v "$repo/apps/api/tests/standins:/standins:ro" -v "$mail:/mail" "$python_image" \
-  python /standins/smtp.py --listen 0.0.0.0:587 --address "$mail_box" --password-file /mail/password \
-  --certificate /mail/certificate.pem --key /mail/key.pem --mail-dir /mail/taken >/dev/null
-for _ in $(seq 1 30); do docker logs markx-rehearsal-mail 2>&1 | grep -q "mail stand-in on" && break; sleep 1; done
 # Only this run's authority vouches for the stand-in: given to the test
 # email's container alone, as a real mail server's is in every system.
 cat > "$launch/compose.mail.yaml" <<MAIL
@@ -1640,23 +1693,7 @@ fi
 
 # -- 11b. the site's own domain (D-197), as docs/runbooks/the-domain.md says -----------------
 
-echo "== the domain (D-197): a name that leads nowhere yet, a certificate that does not come, the move, and back"
-own=abuvo-rehearsal.test
-: > "$launch/names"
-cat > "$launch/leads-to" <<STANDIN
-#!/usr/bin/env bash
-# Where a name leads, from a list that the rehearsal writes: the world's name servers know no such name.
-sed -n "s/^\$1 //p" "$launch/names"
-STANDIN
-chmod 755 "$launch/leads-to"
-launch_deploy() { env "${launch_env[@]}" MARKX_COMPOSE_ENV="$launch_etc/compose.env" MARKX_LAUNCH_CACERT="$ca/ca.crt" \
-  "$launch/opt-markx/infra/production/deploy.sh" "$@"; }
-at() { # address, path, curl's options...
-  local name="$1" path="$2"; shift 2
-  curl -sS --noproxy '*' --cacert "$ca/ca.crt" --resolve "$name:$https_port:127.0.0.1" "$@" "https://$name:$https_port$path"
-}
-site_is_at() { [[ "$(sed -n 's/^MARKX_SITE_HOSTNAME=//p' "$launch_etc/compose.env")" == "$1" ]] \
-  && [[ "$(at "$1" /api/v1/healthz/ready)" == *'"status":"ready"'* ]]; }
+section "the domain (D-197): a name that leads nowhere yet, a certificate that does not come, the move, and back"
 settings_before="$(sha256sum "$launch_etc/api.env" "$launch_etc/tls/fullchain.pem")"
 status=0; launch_deploy domain "https://www.$own/" > "$work/domain-1.txt" 2>&1 || status=$?
 [[ "$status" == 3 ]] && grep -q "^domain: NOT YET: $own leads nowhere yet.* must say 127.0.0.1.*The site stays at https://$launch_host" "$work/domain-1.txt" \
@@ -1736,7 +1773,7 @@ fi
 
 # -- 11b2. a bigger machine, and back (D-199) -------------------------------------------------
 
-echo "== the website hangs: it still runs and answers nobody (D-206)"
+section "the website hangs: it still runs and answers nobody (D-206)"
 # The process that draws the pages is stopped where it stands, as in a loop without an end.
 cat > "$work/drawing.cjs" <<'JS'
 // Which processes draw pages: the children of the first process of deploy/start.mjs. They are known by that
@@ -1770,7 +1807,7 @@ else
   else fail "the website hangs and nobody starts it anew ($hung, $now)"; launch_compose logs --tail 20 web; fi
 fi
 
-echo "== a bigger machine (D-199): the launch gives each part more, and on the small one as much as before"
+section "a bigger machine (D-199): the launch gives each part more, and on the small one as much as before"
 as_it_was="$(grep -E '^MARKX_.*(MEMORY|CPUS|PIDS|WORKERS|PROCESSES|_DB_.*)=' "$launch_etc/compose.env" | sort)"
 a_machine_with 3920
 if run_launch "$work/launch-bigger.txt" && all_limits && (( counted == 6 && total > 3200 * 1048576 && total < 3700 * 1048576 )) \
@@ -1789,9 +1826,42 @@ else
   fail "back on the small machine: $((total / 1048576)) MiB"; tail -30 "$work/launch-smaller.txt"
 fi
 
+fi # the piece `launch` ends here
+
+if runs_here gone; then
+if [[ -n "$piece" ]]; then
+  # As the piece `launch` leaves its server: with a chat for the alarms, with email, and back from a domain.
+  sed -i '/^MARKX_ALERT_TELEGRAM_CHAT_ID=/d' "$launch_etc/api.env"
+  printf '%s\n' "MARKX_ALERT_TELEGRAM_CHAT_ID=$launch_chat" "MARKX_EMAIL_ADDRESS='$mail_box'" \
+    "MARKX_EMAIL_SMTP_SERVER='$mail_host'" "MARKX_EMAIL_SMTP_PORT='587'" \
+    "MARKX_EMAIL_SMTP_PASSWORD='$mail_pw_shown'" >> "$launch_etc/api.env"
+  printf '%s 127.0.0.1\n' "$own" "www.$own" > "$launch/names"
+  if launch_deploy domain "$own" > "$work/before-the-loss.txt" 2>&1 && site_is_at "$own" \
+    && launch_deploy domain none >> "$work/before-the-loss.txt" 2>&1 && site_is_at "$launch_host"; then
+    pass "before the loss the server is as another piece leaves it: with email, and back from a domain"
+  else
+    fail "the server before the loss"; tail -40 "$work/before-the-loss.txt"
+  fi
+  # And after a whole copy of its database the machine grew and shrank again, so that what brings it back reads a
+  # log with two new starts of the database in it, and with the numbers of a bigger one.
+  for _ in $(seq 60); do
+    [[ "$(launch_compose exec -T backup python -c "import json; print(json.load(open('/backups/minutes/state.json')).get('base_at') or '')" 2>/dev/null)" ]] && break
+    sleep 5
+  done
+  a_machine_with 3920
+  if run_launch "$work/before-the-loss.txt" \
+    && [[ "$(launch_compose exec -T postgres psql -U postgres -qAtc 'show max_connections')" == 130 ]] \
+    && a_machine_with 1990 && run_launch "$work/before-the-loss.txt" \
+    && [[ "$(launch_compose exec -T postgres psql -U postgres -qAtc 'show max_connections')" != 130 ]] && site_is_at "$launch_host"; then
+    pass "before the loss its machine was larger for a while, after the whole copy of its database"
+  else
+    fail "a larger machine before the loss"; tail -40 "$work/before-the-loss.txt"
+  fi
+  a_machine_with 1990
+fi
 # -- 11c. the last minutes, and the machine is gone (D-198) ------------------------------------
 
-echo "== the last minutes (D-198): every change leaves the server; then the machine is gone"
+section "the last minutes (D-198): every change leaves the server; then the machine is gone"
 minutes_state() { launch_compose exec -T backup python -c \
   "import json; print(json.load(open('/backups/minutes/state.json')).get('$1') or '')" 2>/dev/null; }
 for _ in $(seq 60); do [[ -n "$(minutes_state base_at)" ]] && break; sleep 5; done
@@ -1822,7 +1892,8 @@ with session_scope() as db:
 with session_scope() as db:
     print("deleted", service.do_due(db, now))
 DELETED
-grep -qx "deleted 1" "$work/deleted.txt" && [[ "$(signs_in chaltu)" == 401 ]] || { fail "an account is deleted"; cat "$work/deleted.txt"; }
+grep -qx "deleted 1" "$work/deleted.txt" && [[ "$(signs_in chaltu)" == 401 ]] && pass "somebody had the own account deleted" \
+  || { fail "an account is deleted"; cat "$work/deleted.txt"; }
 for _ in $(seq 24); do launch_compose logs backup 2>/dev/null | grep -q "the list of who was deleted: arrived" && break; sleep 5; done
 launch_compose logs backup 2>/dev/null | grep -q "the list of who was deleted: arrived" \
   && pass "who was deleted is written down beside the backups" || { fail "the list of who was deleted"; launch_compose logs --tail 30 backup; }
@@ -1849,9 +1920,9 @@ with session_scope() as db:
     print("counted on" if db.scalar(select(Store.id).where(Store.logo_key == key)) else "unknown", public.exists(logo_file(key)))
 LOGO
 }
-[[ "$(a_logo given)" == "counted on True" ]] || fail "a shop with a logo"
+[[ "$(a_logo given)" == "counted on True" ]] && pass "a shop has a logo" || fail "a shop with a logo"
 sleep 180
-[[ "$(a_logo changed)" == "counted on False" ]] || fail "the logo is changed"
+[[ "$(a_logo changed)" == "counted on False" ]] && pass "and changes it in the minutes that are lost" || fail "the logo is changed"
 new_account bereket >/dev/null
 lost_at=$SECONDS
 # The machine, its disk, its certificates and its settings are gone; the founder has the key, Google the store.
@@ -1898,7 +1969,7 @@ mkdir -p "$launch_recovery"; cp "$safe"/*.key "$launch_recovery/"
 
 # -- 12. images that GitHub built (D-194) ------------------------------------------------
 
-echo "== ready-made images: the proof itself, with an image that GitHub really signed"
+section "ready-made images: the proof itself, with an image that GitHub really signed"
 if "$here/signed/try.sh" "$launch" > "$work/proof.txt" 2>&1; then
   pass "GitHub's own program says yes to a signed image for its commit, and no to seven others"
   sed 's/^/      /' "$work/proof.txt"
@@ -1906,7 +1977,7 @@ else
   fail "the proof"; tail -20 "$work/proof.txt"
 fi
 
-echo "== ready-made images: a registry on this machine, and a list for what was signed"
+section "ready-made images: a registry on this machine, and a list for what was signed"
 "$repo/.github/scripts/try_again.sh" docker pull --quiet registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e >/dev/null
 docker run -d --name markx-rehearsal-registry -p 127.0.0.1:18479:5000 \
   registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e >/dev/null
@@ -1991,9 +2062,11 @@ launch_deploy deploy "$second_short" > "$work/ready-again.txt" 2>&1 \
   && grep -q "^images: READY-MADE" "$work/ready-again.txt" && [[ "$(runs_made_by web)" == github ]] \
   && pass "... and one whose images have left the server comes ready-made again, and is deployed with a verified backup" \
   || { fail "an earlier version, ready-made"; tail -20 "$work/ready-again.txt"; }
-echo "TIME  building the three images from nothing: ${build_took} s on this machine"
+[[ -z "${build_took:-}" ]] || echo "TIME  building the three images from nothing: ${build_took} s on this machine"
 echo "TIME  taking the ready-made ones, proof and all: ${ready_took:-?} s; a whole launch with them: ${ready_launch_took} s"
+fi # the piece `gone` ends here
 
 echo
-echo "rehearsal: $passed passed, $failed failed"
+echo "rehearsal${piece:+, the piece $piece}: $passed passed, $failed failed"
+note whole "$passed"$'\t'"$failed"$'\t'"$SECONDS"
 [[ $failed -eq 0 ]]

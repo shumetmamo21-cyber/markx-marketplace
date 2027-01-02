@@ -9,7 +9,7 @@ import { DIGITAL_KEY_MAX_CHARS, DIGITAL_PAYMENTS, keyField, releaseRequest } fro
 import { apiErrorText, fill } from "@/lib/i18n";
 import { paymentLabel } from "@/lib/labels";
 import type { Locale } from "@/lib/i18n";
-import { arrivalBounds, readyByBounds } from "@/lib/listing";
+import { arrivalBounds, readyByBounds } from "@/lib/days-ahead";
 import type { SellerOrderWords } from "@/lib/order-words";
 import { BUTTON, BUTTON_DANGER, BUTTON_FINAL, BUTTON_QUIET, FIELD } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";

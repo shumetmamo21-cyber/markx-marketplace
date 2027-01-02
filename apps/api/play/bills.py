@@ -5,6 +5,9 @@ the next day. Then each shop has a way of its own: one pays and says so, one for
 pays a part, one too much, one twice, and one says it without paying. A month later the next bills
 come, off which comes what was too much. The sums are worked out here once more, and never asked of
 MarkX: `compare.py` and the pages of the bills are laid beside them.
+
+Three of the six pieces of the month go on so far (`until_the_bills`, D-214); in the others the bills are
+made in the first night, and the play ends there.
 """
 
 from __future__ import annotations
@@ -596,7 +599,9 @@ class Bills:
             )
             self.looks(bill)
 
-    def told(self) -> str:
+    def told(self, to_the_end: bool) -> str:
+        if not to_the_end:
+            return f"{len(self.all)} bills, which this piece does not follow until they are paid"
         paid = [one for bill in self.all for one in bill.paid]
         return (
             f"{len(self.all)} bills, {len(paid)} payments of {sum(p.amount for p in paid) / 100:.2f} "

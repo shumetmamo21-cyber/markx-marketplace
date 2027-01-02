@@ -65,7 +65,7 @@ jobs:
       # A part that fails never stops the others: their journeys still run.
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6]
     env:
       # The runner's tools (seed, single worker passes) reach the Compose
       # database on 127.0.0.1:5432 and the Compose MinIO on 127.0.0.1:9000
@@ -197,8 +197,14 @@ jobs:
       # pages it saw: 230 on 28 December 2026, and 212 on fresh demo data. "How far MarkX is from real
       # customers" reads the rules and the corrections of the Amharic. "Browsing" needs the reviews, the
       # product that nobody sells and the shops' own listings; "The staff area on a phone" the reports and
-      # the request; "What a link that is sent shows" the newest products. It is the longest part: what
-      # does not need to be here belongs into another one.
+      # the request; "What a link that is sent shows" the newest products. What does not need to be
+      # here belongs into another one.
+      #
+      # Part 5 (D-214): what came with D-208 to D-212: many buyers behind one address, sizes, posts, and every
+      # form with each field wrong once. They need Telegram or nothing, and nothing from another journey.
+      # Part 1 had come to 25.5 of its 30 minutes with them.
+      #
+      # Part 6 (D-214): as part 3, what needs nothing from another journey. It has most room.
       - name: Page weight
         if: matrix.part == 1
         working-directory: apps/web
@@ -529,7 +535,7 @@ jobs:
       # phone, and gets a new authenticator by a link after losing the old one. It
       # makes a member of staff of its own; the demo administrator keeps their keys.
       - name: Staff change their own password and authenticator
-        if: matrix.part == 3
+        if: matrix.part == 6
         working-directory: apps/web
         run: node e2e/staff-keys.mjs "$RUNNER_TEMP/shots"
 
@@ -545,7 +551,7 @@ jobs:
       # more who does it: in the same place, with what was typed, and once for several steps. The others
       # are told. It has staff, an application and names of its own, and puts back what it changes.
       - name: Important steps ask once more, and others hear of them
-        if: matrix.part == 3
+        if: matrix.part == 6
         working-directory: apps/web
         run: node e2e/important-steps.mjs "$RUNNER_TEMP/shots"
 
@@ -555,7 +561,7 @@ jobs:
       # approve the shop. It leaves that shop in the demo data. The two other engines and the
       # small, slow phone do the same in "Main journeys" below.
       - name: A shop applies in one sitting, and staff check it on a phone
-        if: matrix.part == 3
+        if: matrix.part == 6
         working-directory: apps/web
         run: node e2e/apply-in-one-sitting.mjs "$RUNNER_TEMP/shots"
 
@@ -765,7 +771,7 @@ jobs:
         run: node e2e/taken-down.mjs "$RUNNER_TEMP/shots"
       # D-137: the zero character, put into each word of every address.
       - name: The zero character in an address is never a server error
-        if: matrix.part == 2
+        if: matrix.part == 6
         working-directory: apps/web
         run: node e2e/zero-character.mjs
 
@@ -822,14 +828,14 @@ jobs:
       # D-193: a buyer searches inside one shop; the drafts of one month go out with one press; a year of
       # each export has as many lines as MarkX says.
       - name: Journey, room for many shops and many goods
-        if: matrix.part == 2
+        if: matrix.part == 6
         working-directory: apps/web
         run: node e2e/room-for-many.mjs "$RUNNER_TEMP/shots"
 
       # D-195: a shop suggests two products in Amharic and hears what became of them; the yearly check of a
       # shop; the days of an export.
       - name: Journey, ways that nobody had walked to their end
-        if: matrix.part == 2
+        if: matrix.part == 6
         working-directory: apps/web
         run: node e2e/to-the-end.mjs "$RUNNER_TEMP/shots"
 
@@ -913,9 +919,9 @@ jobs:
         run: |
           $COMPOSE up -d --wait api
           cd apps/web && node e2e/telegram-off.mjs "$RUNNER_TEMP/shots"
-      # D-178: the step before this one runs in part 4, so here the API gets both stand-ins' settings.
-      - name: Telegram and email on, with test-only values, for the next two steps
-        if: matrix.part == 1
+      # D-178: the step before this one runs in part 4, so here and in part 5 the API gets both stand-ins' settings.
+      - name: Telegram and email on, with test-only values, for the steps that follow
+        if: (matrix.part == 1 || matrix.part == 5)
         env:
           MARKX_EMAIL_ADDRESS: notify@journey.example
           MARKX_EMAIL_SMTP_SERVER: localhost
@@ -971,20 +977,20 @@ jobs:
       # D-208: many buyers behind one address. The same bot; the limit of an address is set to one while it
       # runs. What it leaves (an order of a guest, one of an unconfirmed number) no later journey counts.
       - name: Nobody is sent away because of strangers at the same address (Telegram played by the journey)
-        if: matrix.part == 1
+        if: matrix.part == 5
         working-directory: apps/web
         env:
           MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
         run: node e2e/one-address.mjs "$RUNNER_TEMP/shots"
       # D-209: one product in several sizes and colours, from the shop's form to a size that does not fit.
       - name: One product in several sizes and colours
-        if: matrix.part == 1
+        if: matrix.part == 5
         working-directory: apps/web
         run: node e2e/sizes.mjs "$RUNNER_TEMP/shots"
       # D-210: a shop passes the posts of its channel on to the bot, and they become its goods. The same bot;
       # the journey lays the photos where the worker of a rehearsal looks for them.
       - name: A shop's own posts become its goods (Telegram played by the journey)
-        if: matrix.part == 1
+        if: matrix.part == 5
         working-directory: apps/web
         env:
           MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
@@ -992,23 +998,23 @@ jobs:
       # D-211: the page with the link for shop owners, something digital in a cart in the app, and what stays in
       # a form. The worker makes the picture.
       - name: What people met in the first days
-        if: matrix.part == 1
+        if: matrix.part == 5
         working-directory: apps/web
         run: node e2e/first-days.mjs "$RUNNER_TEMP/shots"
       # D-212: what the last check with all parts together found, with the same bot. It leaves an order with a
       # problem that shop and buyer settle, and two products of the demo shop.
       - name: What the last check found
-        if: matrix.part == 1
+        if: matrix.part == 5
         working-directory: apps/web
         run: node e2e/last-check.mjs "$RUNNER_TEMP/shots"
       # D-211: every form of buyers, guests, shops and riders with each field wrong once. What it leaves is an
       # order that was received, and products of the demo shop with other words; no later journey reads them.
       - name: What is wrong stands at the field
-        if: matrix.part == 1
+        if: matrix.part == 5
         working-directory: apps/web
         run: node e2e/at-the-field.mjs "$RUNNER_TEMP/shots"
       - name: Email off again
-        if: always() && (matrix.part == 1 || matrix.part == 4)
+        if: always() && (matrix.part == 1 || matrix.part == 4 || matrix.part == 5)
         run: $COMPOSE up -d --wait api
 
       # D-153: the founder writes and publishes the rules of MarkX on a phone. What is

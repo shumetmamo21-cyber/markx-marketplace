@@ -9,7 +9,7 @@ import { amountToSantim, santimAsTyped, typedSantim } from "@/lib/amounts";
 import type { AskWords } from "@/lib/ask-again";
 import { birrToSantim, percentToBps } from "@/lib/bills";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
-import { arrivalBounds } from "@/lib/listing";
+import { arrivalBounds } from "@/lib/days-ahead";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
 import { langOf } from "@/lib/words-lang";
 import { type SizedGoods, sizesChosen } from "@/lib/which-size";

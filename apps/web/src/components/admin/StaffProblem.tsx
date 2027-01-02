@@ -2,7 +2,7 @@ import type { components } from "@/lib/api/schema";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { endText, type Item, offerText, type Problem, until } from "@/lib/settling";
 
-import { OfferLines, ProblemFacts, ProblemTalk } from "../ProblemCard";
+import { OfferLines, ProblemFacts, ProblemTalk } from "../ProblemParts";
 
 /** Where a problem stands between shop and buyer, or how it ended, as staff read it (D-176). */
 export function StaffProblem({ problem, items, digital, photos, lang, t }: { problem: Problem; items: Item[]; digital: boolean; photos: components["schemas"]["ProblemPhotoOut"][]; lang: Locale; t: Pick<Messages, "settle" | "decision" | "admin" | "orders" | "labels" | "apiErrors"> }) {

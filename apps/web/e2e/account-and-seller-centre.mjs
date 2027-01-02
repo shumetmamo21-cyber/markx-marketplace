@@ -1016,10 +1016,15 @@ try {
   await accessible(shop, 'the orders of a shop, a problem above them (en)');
   await shop.goto(`${overview}/orders/${thirdPart}`);
   const answered = main(shop).getByLabel('Write to the buyer');
+  const ways = main(shop).locator('[data-shop-answer]');
   await inSight(shop, main(shop).getByText('Demo: the box is torn.'), "the buyer's words");
   await fits(shop, 'an order with a problem');
   await accessible(shop, 'an order with a problem (en)');
   await shot(shop, 'problem');
+  // With everything that the shop can answer on it, this page is at its heaviest (D-214).
+  const asked = await weigh(browser, await shopContext.storageState(), `/am${base.slice(3)}/orders/${thirdPart}`);
+  expect(await ways.count() === 1, 'the weighed page has no answer to give');
+  expect(asked.all <= 210 && asked.script <= 170, `over the page-weight budget: ${kb(asked)}`);
   await answered.fill('Demo: we bring you another one.');
   await tapTwice(shop, main(shop).getByRole('button', { name: 'Send', exact: true }));
   await main(shop).getByRole('status').filter({ hasText: 'Your answer was sent.' }).waitFor();
@@ -1028,7 +1033,6 @@ try {
   expect(same(problem.messages.map(({ author_type, body }) => [author_type, body]), [['seller', 'Demo: we bring you another one.']]), `the answers to the problem: ${JSON.stringify(problem.messages)}`);
   // A word is no answer yet (D-176): it waits until the shop has said how it would end it.
   expect((await summary()).orders.problems === problems + 1, 'a problem waits no more although the shop has only written');
-  const ways = main(shop).locator('[data-shop-answer]');
   await ways.getByLabel('A part of the money back').check();
   await ways.getByLabel('How much, in birr?').fill('100');
   await ways.getByRole('button', { name: 'Send my answer' }).tap();
@@ -1053,7 +1057,7 @@ try {
   const heavy = [await weigh(browser, await context.storageState(), `/am/orders/${third.id}`), await weigh(browser, await shopContext.storageState(), `/am${base.slice(3)}/orders/${thirdPart}`)];
   expect(heavy.every(({ all, script }) => all <= 210 && script <= 170), `over the page-weight budget:\n  ${heavy.map(kb).join('\n  ')}`);
   await done(shopCalls('POST', `${theirOrder}/problem/reply`, { body: 'Demo: we do.' }), 'the last word');
-  console.log(`14 an order that arrived late, after another way was chosen, is found again; a problem with ${third.code}: above everything else for the shop until it has answered, and again after the buyer's next message; one answer for two quick taps; its pages: ${heavy.map(kb).join('; ')}`);
+  console.log(`14 an order that arrived late, after another way was chosen, is found again; a problem with ${third.code}: above everything else for the shop until it has answered, and again after the buyer's next message; one answer for two quick taps; its pages: ${[asked, ...heavy].map(kb).join('; ')}`);
 
   // The refusals the steps ask for, which the browser notes too, each once: a
   // number that is too short (2 and 10), a wrong code (6), a rider that is gone

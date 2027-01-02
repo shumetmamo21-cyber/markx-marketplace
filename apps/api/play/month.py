@@ -33,6 +33,9 @@ class Play:
         # Which prices the shops know to have ended.
         self.said_gone: set[tuple[str, datetime]] = set()
         self.told_gone: set[tuple[str, date]] = set()
+        # Of which prices the shops know that they will end, how many days before and since when.
+        self.said_soon: dict[tuple[str, datetime], tuple[int, datetime]] = {}
+        self.told_soon: set[tuple[str, date]] = set()
         self.world = World()
         self.market = open_market(self.world, plan.first_day, plan.last_day, plan.seed, plan.buyers)
         self._say(f"the market is there: {len(self.market.book.shops)} shops")
@@ -51,6 +54,7 @@ class Play:
         self.stage = Stage(self.market, Random(plan.seed))  # noqa: S311 (a play, not a secret)
         self.book, self.acts = self.stage.book, self.stage.acts
         self.stage.after_pass.append(self._a_piece_comes_back)
+        self.stage.after_pass.append(self._prices_that_will_end)
         for number in range(plan.buyers):
             if number % 4 == 0:
                 self._newcomer(number)
@@ -128,15 +132,43 @@ class Play:
                 one["shown"] = True
 
     def _prices_that_end(self) -> None:
-        """Three days before, one day before, and when it has happened, the shop is told."""
+        """When it has happened, the shop is told; before that, `_prices_that_will_end`."""
         today = self.world.clock.today()
         for shop in [s for s in self.book.shops if s.closed_on in (None, today)]:
             goods = [g for g in shop.goods if not g.counted or g.free > 0]
             ends = {day_of(g.confirmed_at + 14 * DAY) for g in goods if g.confirmed_at}
             for end in ends:
-                kind = {end - 3 * DAY: "ending", end - DAY: "ending", end: "hidden"}.get(today)
-                if kind and not shop.paused and shop.away_since is None:
-                    self._tell_today(shop, f"seller.prices_{kind}")
+                if end == today and not shop.paused and shop.away_since is None:
+                    self._tell_today(shop, "seller.prices_hidden")
+
+    def _prices_that_will_end(self) -> None:
+        """After each pass by day. Three days before and one day before, the shop is told; and in between when
+        a product that had nothing to sell then gets a piece back, or the shop is back from being away: only
+        now somebody could order it (D-139, D-214). Once a day, as of all its prices."""
+        now = self.world.clock.now()
+        today = day_of(now)
+        if not at(today, "08:00") <= now < at(today, "20:00"):
+            return
+        for shop in self.book.open_shops:
+            if shop.paused or shop.away_since is not None or (shop.id, today) in self.told_soon:
+                continue
+            soon = {}
+            for good in shop.goods:
+                if not good.confirmed_at or (good.counted and good.free <= 0):
+                    continue
+                left = (day_of(good.confirmed_at + 14 * DAY) - today).days
+                if 0 < left <= 3:
+                    soon[good.offer_id, good.confirmed_at] = 1 if left == 1 else 3
+            back = shop.returned_at
+            known = {
+                key: days for key, (days, since) in self.said_soon.items()
+                if back is None or since > back
+            }  # fmt: skip
+            if all(known.get(key, 99) <= days for key, days in soon.items()):
+                continue
+            self.said_soon |= {key: (days, now) for key, days in soon.items()}
+            self.told_soon.add((shop.id, today))
+            self._tell_today(shop, "seller.prices_ending")
 
     def _a_piece_comes_back(self) -> None:
         """After each pass by day. A piece that comes back on the shelf after the price of its
@@ -227,6 +259,8 @@ class Play:
             day, number = day + DAY, number + 1
         self.bills = Bills(self)
         last = self.bills.write_into_the_calendar(day)
+        if not self.plan.until_the_bills:
+            last = day
         self.stage.calm = True
         while self.stage.unfinished or day <= last:
             self._duties(day, number)
@@ -255,7 +289,8 @@ class Play:
 
     def _ends(self) -> None:
         assert self.bills is not None
-        self.bills.ends()
+        if self.plan.until_the_bills:
+            self.bills.ends()
         least = min((self.book.ways[way], way) for way in self.book.ways)
         self._say(f"{len(self.book.ways)} ways; the rarest {least[0]} times: {least[1]}")
 
@@ -274,7 +309,7 @@ class Play:
             f" on the page only: {dict(self.told.excused)}.",
             f"Hours: {'; '.join(self.come_and_go.said)}.",
             f"Questions: {self.questions.told()}.",
-            f"Bills: {self.bills.told() if self.bills is not None else 'none yet'}.",
+            f"Bills: {self.bills.told(self.plan.until_the_bills) if self.bills is not None else 'none yet'}.",
             "Ways: " + "; ".join(f"{way} {n}" for way, n in sorted(self.book.ways.items())),
         ]
         if self.compare.differs:

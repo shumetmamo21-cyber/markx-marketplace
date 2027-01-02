@@ -59,7 +59,7 @@ class Compare:
     def day(self, *, everything: bool = False) -> None:
         """At the end of a day. `everything`: also what did not change today."""
         since = datetime.min.replace(tzinfo=ADDIS) if everything else at(self.compared, "00:00")
-        goods = everything or self.goods_on in (None, day_of(self.now).toordinal() % 2)
+        goods = everything or self.goods_on in (None, day_of(self.now).toordinal() % 3)
         if goods:
             self.pieces()
         self.orders(since)

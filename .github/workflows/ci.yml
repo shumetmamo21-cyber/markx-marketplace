@@ -365,7 +365,7 @@ jobs:
       # A part that fails never stops the others: every test still runs.
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     services: *api-services
     env: *api-settings
     defaults:
@@ -602,23 +602,61 @@ jobs:
   # D-091: the production Compose file, deploy.sh and the proxy, rehearsed on
   # the runner with throwaway settings and MinIO. Nothing is deployed and no
   # outside service, domain or certificate authority is contacted.
+  #
+  # D-214: in three pieces at the same time, each with a machine and a stack of its own: as one it had
+  # grown to 34 of its 40 minutes. Each writes down what it checked; the guard below reads the script
+  # for everything that it checks, and misses whatever no piece came to.
   production-rehearsal:
-    name: Production stack rehearsal (Compose, proxy, deploy, rollback)
+    name: Production stack rehearsal (${{ matrix.piece }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      # A piece that fails never stops the others: all say what they found.
+      fail-fast: false
+      matrix:
+        piece: [server, launch, gone]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Rehearse a deployment
-        run: sudo -E infra/production/rehearsal/rehearse.sh
+        env:
+          MARKX_REHEARSAL_RECORD: ${{ runner.temp }}/rehearsal-${{ matrix.piece }}.txt
+        run: sudo -E infra/production/rehearsal/rehearse.sh --piece ${{ matrix.piece }}
+      - name: Keep what this piece wrote down, for the guard
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal-${{ matrix.piece }}
+          path: ${{ runner.temp }}/rehearsal-${{ matrix.piece }}.txt
+          if-no-files-found: warn
+          retention-days: 30
+          overwrite: true # a piece that is run again replaces its own record
+
+  production-rehearsal-guard:
+    name: Production stack rehearsal (every check ran)
+    needs: [changes, production-rehearsal]
+    if: ${{ always() && needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: What each piece wrote down
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: rehearsal-*
+          path: ${{ runner.temp }}/rehearsal-ran
+          merge-multiple: true
+      - name: Every check of the script ran in a piece, and passed
+        if: always()
+        run: python3 .github/scripts/rehearsal_pieces.py --script infra/production/rehearsal/rehearse.sh --ran "$RUNNER_TEMP/rehearsal-ran"
 
   # D-170: shops, buyers, riders and staff use MarkX over its own calls, by a clock that is moved,
   # and a book of the play's own is laid beside MarkX at the end of each day. One week with every
   # change of the code; the whole month whenever main changes, and by hand.
   #
-  # D-196: the month in two pieces at the same time. As one it had grown to 37 of the 40 minutes that
-  # it may take. Each piece is a whole market for the whole month and has half of the orders
+  # D-214: the month in six pieces at the same time (two since D-196). One of two had come to 33 of the
+  # 40 minutes that it may take. Each piece is a whole market for the whole month and has a sixth of the orders
   # (`play/calendar.py`), so what is laid beside each other is more than before, not less.
   play:
     name: A market, played (${{ matrix.piece == 'week' && 'one week' || format('the whole month, piece {0}', matrix.piece) }})
@@ -627,10 +665,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
-      # A piece that fails never stops the other: both say what they found.
+      # A piece that fails never stops the others: all say what they found.
       fail-fast: false
       matrix:
-        piece: ${{ fromJSON(github.event_name == 'pull_request' && '["week"]' || '["1/2", "2/2"]') }}
+        piece: ${{ fromJSON(github.event_name == 'pull_request' && '["week"]' || '["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]') }}
     defaults:
       run:
         working-directory: apps/api
@@ -671,7 +709,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [changes, api, api-tests, api-tests-guard, web, security, containers, production-rehearsal, play]
+    needs: [changes, api, api-tests, api-tests-guard, web, security, containers, production-rehearsal, production-rehearsal-guard, play]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -686,14 +724,15 @@ jobs:
           WEB: ${{ needs.web.result }}
           CONTAINERS: ${{ needs.containers.result }}
           REHEARSAL: ${{ needs.production-rehearsal.result }}
+          REHEARSAL_GUARD: ${{ needs.production-rehearsal-guard.result }}
           PLAY: ${{ needs.play.result }}
         run: |
           echo "code changed: ${CODE:-unknown}"
-          echo "changes=$CHANGES security=$SECURITY api=$API api-tests=$API_TESTS api-tests-guard=$API_TESTS_GUARD web=$WEB containers=$CONTAINERS production-rehearsal=$REHEARSAL play=$PLAY"
+          echo "changes=$CHANGES security=$SECURITY api=$API api-tests=$API_TESTS api-tests-guard=$API_TESTS_GUARD web=$WEB containers=$CONTAINERS production-rehearsal=$REHEARSAL production-rehearsal-guard=$REHEARSAL_GUARD play=$PLAY"
           ok=true
           [[ "$CHANGES" == success ]] || ok=false
           [[ "$SECURITY" == success ]] || ok=false
-          for result in "$API" "$API_TESTS" "$API_TESTS_GUARD" "$WEB" "$CONTAINERS" "$REHEARSAL" "$PLAY"; do
+          for result in "$API" "$API_TESTS" "$API_TESTS_GUARD" "$WEB" "$CONTAINERS" "$REHEARSAL" "$REHEARSAL_GUARD" "$PLAY"; do
             if [[ "$CODE" == false ]]; then
               [[ "$result" == skipped || "$result" == success ]] || ok=false
             else

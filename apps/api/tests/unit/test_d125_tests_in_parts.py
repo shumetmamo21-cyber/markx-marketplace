@@ -537,17 +537,17 @@ def test_the_parts_are_numbered_from_one_and_a_failed_part_stops_no_other() -> N
     assert set(strategy["matrix"]) == {"part"}
 
 
-def test_there_are_eight_parts_and_the_guard_misses_each_of_them() -> None:
-    """D-196: one of seven had come to more than 15 minutes, half of the limit, as six had with
-    D-185, five with D-177 and four with D-155."""
-    assert _jobs()["api-tests"]["strategy"]["matrix"]["part"] == [1, 2, 3, 4, 5, 6, 7, 8]
-    tests, records = _a_good_run(8)
+def test_there_are_twelve_parts_and_the_guard_misses_each_of_them() -> None:
+    """D-214: two of eight had come to more than 15 minutes, half of the limit, as one of seven had with
+    D-196, six with D-185, five with D-177 and four with D-155."""
+    assert _jobs()["api-tests"]["strategy"]["matrix"]["part"] == list(range(1, 13))
+    tests, records = _a_good_run(12)
     failures, report, _ = parts.check(tests, records)
     assert failures == []
-    assert report[-1].startswith("all 8 parts together: ")
-    for part in range(1, 9):
+    assert report[-1].startswith("all 12 parts together: ")
+    for part in range(1, 13):
         failures, _, _ = parts.check(tests, [one for one in records if one["part"] != part])
-        assert f"part {part} of 8 did not run to its end: it left no record" in failures
+        assert f"part {part} of 12 did not run to its end: it left no record" in failures
 
 
 def test_each_part_runs_the_command_the_one_job_ran_and_leaves_nothing_out() -> None:
@@ -585,7 +585,8 @@ def test_the_guard_asks_pytest_itself_and_runs_even_after_a_part_failed() -> Non
 RESULTS = {
     "CODE": "true", "CHANGES": "success", "SECURITY": "success", "API": "success",
     "API_TESTS": "success", "API_TESTS_GUARD": "success", "WEB": "success",
-    "CONTAINERS": "success", "REHEARSAL": "success", "PLAY": "success",
+    "CONTAINERS": "success", "REHEARSAL": "success", "REHEARSAL_GUARD": "success",
+    "PLAY": "success",
 }  # fmt: skip
 DOCUMENTS_ONLY = dict.fromkeys(RESULTS, "skipped") | {
     "CODE": "false", "CHANGES": "success", "SECURITY": "success",
@@ -613,7 +614,9 @@ def test_ci_result_passes_when_every_job_passed_and_for_documents_only() -> None
     assert _ci_result(DOCUMENTS_ONLY) == 0
 
 
-@pytest.mark.parametrize("job", ["API_TESTS", "API_TESTS_GUARD", "API", "PLAY"])
+@pytest.mark.parametrize(
+    "job", ["API_TESTS", "API_TESTS_GUARD", "API", "PLAY", "REHEARSAL", "REHEARSAL_GUARD"]
+)
 @pytest.mark.parametrize("ended", ["failure", "cancelled", "skipped", ""])
 def test_ci_result_fails_when_a_part_failed_was_stopped_or_was_skipped(
     job: str, ended: str

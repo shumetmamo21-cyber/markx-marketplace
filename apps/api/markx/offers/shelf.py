@@ -106,14 +106,14 @@ def away(db: Session, offer_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, Away]
 def kept_for(db: Session, offer_id: uuid.UUID) -> list[dict[str, Any]]:
     """The orders for which pieces of this offer are kept in the shop, the oldest first: each with
     how many."""
-    from markx.orders.models import Order, OrderItem, SellerOrder
+    from markx.orders.models import Order, SellerOrder
 
     on_the_way, with_buyer = _places()
     rows = db.execute(
         _held(SellerOrder.id, Order.code, func.sum(InventoryReservation.quantity))
         .join(Order, Order.id == SellerOrder.order_id)
         .where(
-            OrderItem.offer_id == offer_id,
+            # Not what the line bought: another size may be kept in its place (D-209, D-214).
             InventoryReservation.offer_id == offer_id,
             ~func.coalesce(on_the_way, False),
             ~func.coalesce(with_buyer, False),

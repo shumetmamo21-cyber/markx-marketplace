@@ -1,6 +1,6 @@
 # Development status
 
-## The state in short (31 December 2026)
+## The state in short (2 January 2027)
 
 **Built and tested** (the code is on `main`; what is on a branch says so below):
 
@@ -95,7 +95,8 @@
   a shop's own product may come in several sizes and colours, and stays one product (D-209);
   a shop passes its own Telegram posts on to the bot, and they become its goods once it has looked at them (D-210);
   what is wrong in a form stands at its field, and a page has the link for shop owners (D-211);
-  all of it was played together, from the first visit to a shop to the founder's own evening, and what it found is repaired (D-212).
+  all of it was played together, from the first visit to a shop to the founder's own evening, and what it found is repaired (D-212);
+  the checks have room again: each needs at most two thirds of the time that it may take (D-214).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
@@ -211,6 +212,10 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Room in the checks (2 January 2027, D-214)
+
+Part 1 of the founder's request of 2 January 2027. Branch `claude/vigilant-davinci-l6yr4f`, from `main` at `823070ac`. **No migration, nothing deployed.** The rehearsal runs in three pieces at the same time, the month in six, the API tests in twelve parts and the browser journeys in six; guards find what did not run. A shop's page of an order with an open problem weighs 207 KB instead of 212 and is weighed from now on. The minutes before and after, and the founder's decisions of this request, stand in `docs/DECISIONS.md`, D-214.
 
 ## Room on the checkout for people without an account (2 January 2027, D-213)
 
