@@ -31,6 +31,10 @@ class ReportTarget(StrEnum):
     STORE = "store"
     REVIEW = "review"
     QUESTION = "question"
+    # A person, by what MarkX knows them from (D-216): the shop's part of an order, a review, a question.
+    BUYER = "buyer"
+    REVIEW_WRITER = "review_writer"
+    QUESTION_WRITER = "question_writer"
 
 
 class ProblemType(StrEnum):

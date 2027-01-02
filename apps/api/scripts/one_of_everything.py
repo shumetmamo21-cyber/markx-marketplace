@@ -108,6 +108,13 @@ ROWS: dict[str, dict[str, Any]] = {
         "confirmed_at": None,
     },
     "payment_claims": {"method": "telebirr"},
+    # What somebody has hidden, and a buyer from whom a shop takes no orders (D-216).
+    "hidden_shops": {"user_id": A_PARENT, "browser_hash": None},
+    "hidden_writers": {"user_id": A_PARENT, "browser_hash": None, "question_id": None},
+    "buyer_refusals": {
+        "user_id": A_PARENT, "phone_hash": None, "question_id": None, "seller_order_id": A_PARENT,
+        "ended_at": None, "ended_by_user_id": None,
+    },
     "price_reminders": {"hidden": 0, "soon": 2, "first_day": "2026-12-05"},
     "product_requests": {
         "query": "Kettle", "wish": "kettle", "status": "added", "answer": "added",

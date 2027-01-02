@@ -43,6 +43,7 @@ from markx.offers.models import (
     OfferStatus,
 )
 from markx.reviews.selectors import card_ratings, shop_ratings
+from markx.saying_no import hidden
 from markx.sellers import opening
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.sellers.opening import Opening
@@ -362,7 +363,7 @@ def seller_dashboard(db: Session, seller_id: uuid.UUID) -> dict[str, int]:
 # -- public ----------------------------------------------------------------------
 
 
-def _live_offers() -> Any:
+def _live_offers(db: Session) -> Any:
     """Offers a buyer may see: active, from a trading seller verified to the
     level the launch policy requires (blueprint D.1, D.3), whose new orders
     are not paused for an unpaid bill (D-116, PROVISIONAL P-116-5)."""
@@ -376,6 +377,7 @@ def _live_offers() -> Any:
             Seller.status == SellerStatus.ACTIVE,
             Seller.bill_paused_at.is_(None),
             shell.only_sold_here(Offer.digital_delivery.is_not(None)),
+            hidden.not_hidden(db, Seller.id),
         )
     )
 
@@ -452,7 +454,7 @@ def product_offers(
 
     min_level = settings_store.get_int(db, "sellers.min_level_to_publish")
     query = (
-        _live_offers()
+        _live_offers(db)
         .join(ProductVariant, ProductVariant.id == Offer.variant_id)
         .where(
             ProductVariant.product_id == product.id,
@@ -617,7 +619,7 @@ def store_price_list(
     place = ways.place_of(db, zone_code) if zone_code is not None else None
     min_level = settings_store.get_int(db, "sellers.min_level_to_publish")
     rows = db.execute(
-        _live_offers()
+        _live_offers(db)
         .add_columns(ProductVariant, Product)
         .join(ProductVariant, ProductVariant.id == Offer.variant_id)
         .join(Product, Product.id == ProductVariant.product_id)
@@ -783,7 +785,7 @@ def price_history(
     offers: dict[uuid.UUID, Offer] = {
         offer.id: offer
         for offer, *_ in db.execute(
-            _live_offers().where(
+            _live_offers(db).where(
                 Offer.variant_id == chosen.id, Seller.verification_level >= min_level
             )
         ).all()

@@ -28,6 +28,21 @@ class ReportIn(BaseModel):
         return self
 
 
+class ReportBuyerIn(BaseModel):
+    """A shop reports whoever placed this order, or asked this question."""
+
+    seller_order_id: uuid.UUID | None = None
+    question_id: uuid.UUID | None = None
+    reason: ReportReason
+    note: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def _one(self) -> ReportBuyerIn:
+        if (self.seller_order_id is None) == (self.question_id is None):
+            raise ValueError("name one order or one question")
+        return self
+
+
 class ReportOut(BaseModel):
     """The reporter learns only that the report was received."""
 
@@ -50,6 +65,8 @@ class StaffReportOut(BaseModel):
     product_slug: str | None
     store_slug: str | None
     excerpt: str | None
+    # Of a buyer whom a shop reports: the order that says who it is (D-216).
+    order_code: str | None = None
     # Of a review: whether buyers read it now (D-195).
     review_status: str | None = None
     reason: str

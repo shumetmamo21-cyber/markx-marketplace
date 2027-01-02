@@ -509,6 +509,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/buyers-refused": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * To Look At
+         * @description Buyers whom several shops have shut out, and shops that shut out many. Nothing follows from it by
+         *     itself.
+         */
+        get: operations["to_look_at_api_v1_admin_buyers_refused_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/catalog/attributes": {
         parameters: {
             query?: never;
@@ -4232,6 +4253,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What Is Hidden
+         * @description The shops and the people whom this person has hidden, to bring them back.
+         */
+        get: operations["what_is_hidden_api_v1_hidden_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hidden/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide A Person
+         * @description Nothing more from whoever wrote this review or asked this question. Nobody learns who it is.
+         */
+        post: operations["hide_a_person_api_v1_hidden_people_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hidden/shops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide A Shop
+         * @description Its goods, offers and page are gone for this person, everywhere. Signed in or not.
+         */
+        post: operations["hide_a_shop_api_v1_hidden_shops_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hidden/shops/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Bring A Shop Back */
+        delete: operations["bring_a_shop_back_api_v1_hidden_shops__slug__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hidden/{hidden_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Bring Back */
+        delete: operations["bring_back_api_v1_hidden__hidden_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -6084,6 +6199,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/buyers-refused": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buyers Refused
+         * @description From whom this shop takes no orders, and when it wants a confirmed phone number.
+         */
+        get: operations["buyers_refused_api_v1_seller__seller_id__buyers_refused_get"];
+        put?: never;
+        /**
+         * Refuse A Buyer
+         * @description Take no more orders and questions from whoever placed this order, or asked this. What is open goes
+         *     on; the buyer is not told, and reads it when they order here again.
+         */
+        post: operations["refuse_a_buyer_api_v1_seller__seller_id__buyers_refused_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/buyers-refused/confirmed-numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Only Confirmed Numbers
+         * @description From which sum on this shop takes only orders with a phone number that Telegram confirmed.
+         */
+        put: operations["only_confirmed_numbers_api_v1_seller__seller_id__buyers_refused_confirmed_numbers_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/buyers-refused/{refusal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take A Buyer Again */
+        delete: operations["take_a_buyer_again_api_v1_seller__seller_id__buyers_refused__refusal_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/close": {
         parameters: {
             query?: never;
@@ -7561,6 +7738,26 @@ export interface paths {
          * @description Answer it, or correct the answer. The buyer is told of the first one.
          */
         post: operations["answer_question_api_v1_seller__seller_id__questions__question_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report A Buyer
+         * @description A shop reports a buyer to MarkX (D-216): whoever placed one of its orders, or asked it something.
+         */
+        post: operations["report_a_buyer_api_v1_seller__seller_id__reports_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9828,6 +10025,23 @@ export interface components {
              */
             town_name_en: string;
         };
+        /** BuyerToLookAtOut */
+        BuyerToLookAtOut: {
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** Orders */
+            orders: string[];
+            /**
+             * Phone
+             * @description Masked, where MarkX knows it.
+             */
+            phone: string | null;
+            /** Shops */
+            shops: components["schemas"]["ShopNameOut"][];
+        };
         /**
          * ByPhoneOut
          * @description For staff: whether the buyer may confirm this part by phone now, and what was written down
@@ -10326,6 +10540,14 @@ export interface components {
             phone: string | null;
             /** Waiting */
             waiting: string;
+        };
+        /** ConfirmedNumbersIn */
+        ConfirmedNumbersIn: {
+            /**
+             * From Santim
+             * @description 0: every order; null: no order needs one.
+             */
+            from_santim: number | null;
         };
         /**
          * ConversationOut
@@ -11922,6 +12144,63 @@ export interface components {
              */
             wrong_checks_days: number;
         };
+        /** HiddenOut */
+        HiddenOut: {
+            /** People */
+            people: components["schemas"]["HiddenPersonOut"][];
+            /** Shops */
+            shops: components["schemas"]["HiddenShopOut"][];
+        };
+        /**
+         * HiddenPersonOut
+         * @description Nobody learns who it is: only under which product they wrote.
+         */
+        HiddenPersonOut: {
+            /**
+             * Hidden At
+             * Format: date-time
+             */
+            hidden_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Product Name */
+            product_name: string;
+        };
+        /** HiddenShopOut */
+        HiddenShopOut: {
+            /**
+             * Hidden At
+             * Format: date-time
+             */
+            hidden_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Store Name */
+            store_name: string;
+            /** Store Slug */
+            store_slug: string;
+        };
+        /** HideShopIn */
+        HideShopIn: {
+            /** Store Slug */
+            store_slug: string;
+        };
+        /**
+         * HideWriterIn
+         * @description Whoever wrote this review, or asked this question.
+         */
+        HideWriterIn: {
+            /** Question Id */
+            question_id?: string | null;
+            /** Review Id */
+            review_id?: string | null;
+        };
         /**
          * HomeOut
          * @description The home page (D-179): its rows, each full or empty, and all the other products. No
@@ -12445,6 +12724,12 @@ export interface components {
              * @default false
              */
             has_password: boolean;
+            /**
+             * Hides
+             * @description This person has hidden a shop or somebody's words (D-216).
+             * @default false
+             */
+            hides: boolean;
             /**
              * Id
              * Format: uuid
@@ -15281,6 +15566,40 @@ export interface components {
             shop_name: string;
         };
         /**
+         * RefuseBuyerIn
+         * @description Whoever placed this order, or asked this question.
+         */
+        RefuseBuyerIn: {
+            /** Question Id */
+            question_id?: string | null;
+            /** Seller Order Id */
+            seller_order_id?: string | null;
+        };
+        /** RefusedBuyerOut */
+        RefusedBuyerOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Name
+             * @description As it stands on that order; empty for a question.
+             */
+            name: string | null;
+            /** Order Code */
+            order_code: string | null;
+            /** Question */
+            question: string | null;
+            /**
+             * Refused At
+             * Format: date-time
+             */
+            refused_at: string;
+            /** Seller Order Id */
+            seller_order_id: string | null;
+        };
+        /**
          * RefusedLatelyOut
          * @description People who were turned away in the last 24 hours, and by which rule (D-208).
          */
@@ -15405,6 +15724,19 @@ export interface components {
             order_id: string;
         };
         /**
+         * ReportBuyerIn
+         * @description A shop reports whoever placed this order, or asked this question.
+         */
+        ReportBuyerIn: {
+            /** Note */
+            note?: string | null;
+            /** Question Id */
+            question_id?: string | null;
+            reason: components["schemas"]["ReportReason"];
+            /** Seller Order Id */
+            seller_order_id?: string | null;
+        };
+        /**
          * ReportIn
          * @description What is reported, and why. A store is named by its id or its link
          *     name (`store_slug`, as on its page); everything else by its id.
@@ -15447,7 +15779,7 @@ export interface components {
          * ReportTarget
          * @enum {string}
          */
-        ReportTarget: "product" | "offer" | "store" | "review" | "question";
+        ReportTarget: "product" | "offer" | "store" | "review" | "question" | "buyer" | "review_writer" | "question_writer";
         /** ResolveProblemIn */
         ResolveProblemIn: {
             /**
@@ -15890,6 +16222,21 @@ export interface components {
             state: "holds" | "coming" | "held" | "replaced";
             /** Version */
             version: number;
+        };
+        /**
+         * SayingNoOut
+         * @description From whom the shop takes no orders, and when it wants a confirmed number.
+         */
+        SayingNoOut: {
+            /** Buyers */
+            buyers: components["schemas"]["RefusedBuyerOut"][];
+            /**
+             * Can Confirm Numbers
+             * @description MarkX can confirm phone numbers in Telegram now.
+             */
+            can_confirm_numbers: boolean;
+            /** Confirmed Number From Santim */
+            confirmed_number_from_santim: number | null;
         };
         /** SearchOut */
         SearchOut: {
@@ -17005,6 +17352,14 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** ShopHiddenOut */
+        ShopHiddenOut: {
+            /**
+             * Out Of The Cart
+             * @description So many lines of this shop went out of the cart.
+             */
+            out_of_the_cart: number;
+        };
         /** ShopHoursIn */
         ShopHoursIn: {
             /** Week */
@@ -17040,6 +17395,13 @@ export interface components {
         ShopLinkOut: {
             /** Slug */
             slug: string;
+        };
+        /** ShopNameOut */
+        ShopNameOut: {
+            /** Store Name */
+            store_name: string;
+            /** Store Slug */
+            store_slug: string;
         };
         /**
          * ShopPriceListOut
@@ -17166,6 +17528,20 @@ export interface components {
             told_on: string | null;
             /** @description Its goods are often wrong: the numbers of the orders that were handed over in the last `wrong_goods_days` days (D-189). */
             wrong_goods?: components["schemas"]["WrongGoodsOut"] | null;
+        };
+        /** ShopToLookAtOut */
+        ShopToLookAtOut: {
+            /** Buyers */
+            buyers: number;
+            /**
+             * Seller Id
+             * Format: uuid
+             */
+            seller_id: string;
+            /** Store Name */
+            store_name: string;
+            /** Store Slug */
+            store_slug: string;
         };
         /** ShopTownIn */
         ShopTownIn: {
@@ -17641,6 +18017,8 @@ export interface components {
             note: string | null;
             /** Open Reports On Target */
             open_reports_on_target: number;
+            /** Order Code */
+            order_code?: string | null;
             /** Product Slug */
             product_slug: string | null;
             /** Reason */
@@ -18510,6 +18888,17 @@ export interface components {
         ThrowAwayIn: {
             /** Ids */
             ids: string[];
+        };
+        /** ToLookAtOut */
+        ToLookAtOut: {
+            /** Buyers */
+            buyers: components["schemas"]["BuyerToLookAtOut"][];
+            /** By Shops */
+            by_shops: number;
+            /** Of Buyers */
+            of_buyers: number;
+            /** Shops */
+            shops: components["schemas"]["ShopToLookAtOut"][];
         };
         /**
          * TodayOut
@@ -19732,6 +20121,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    to_look_at_api_v1_admin_buyers_refused_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToLookAtOut"];
                 };
             };
         };
@@ -26088,6 +26497,165 @@ export interface operations {
             };
         };
     };
+    what_is_hidden_api_v1_hidden_get: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hide_a_person_api_v1_hidden_people_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideWriterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hide_a_shop_api_v1_hidden_shops_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideShopIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopHiddenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_a_shop_back_api_v1_hidden_shops__slug__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_api_v1_hidden__hidden_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hidden_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_me_api_v1_me_get: {
         parameters: {
             query?: never;
@@ -29218,6 +29786,147 @@ export interface operations {
             };
         };
     };
+    buyers_refused_api_v1_seller__seller_id__buyers_refused_get: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SayingNoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refuse_a_buyer_api_v1_seller__seller_id__buyers_refused_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefuseBuyerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SayingNoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    only_confirmed_numbers_api_v1_seller__seller_id__buyers_refused_confirmed_numbers_put: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmedNumbersIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SayingNoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_a_buyer_again_api_v1_seller__seller_id__buyers_refused__refusal_id__delete: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                refusal_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SayingNoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     close_seller_api_v1_seller__seller_id__close_post: {
         parameters: {
             query?: never;
@@ -32272,6 +32981,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShopQuestionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_a_buyer_api_v1_seller__seller_id__reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportBuyerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
                 };
             };
             /** @description Validation Error */

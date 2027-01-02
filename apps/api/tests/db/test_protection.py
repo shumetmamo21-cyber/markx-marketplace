@@ -424,6 +424,9 @@ HIDDEN_FROM_ANALYSIS = frozenset(
         "brought_posts",
         "brought_terms",
         "number_proofs",  # a number that Telegram confirmed for an order (D-208)
+        "hidden_shops",  # what one person does not want to see (D-216)
+        "hidden_writers",
+        "buyer_refusals",  # from whom a shop takes no orders
         "people_refused",  # who was turned away, as a hash of one day (D-208)
         "phones",  # where a browser is reached, and for whose account (D-203)
         "rider_links",

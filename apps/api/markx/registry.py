@@ -22,6 +22,7 @@ from markx.performance import models as performance_models
 from markx.posts import models as posts_models
 from markx.questions import models as questions_models
 from markx.rules import models as rules_models
+from markx.saying_no import models as saying_no_models
 from markx.search import models as search_models
 from markx.sellers import models as sellers_models
 from markx.trust import models as trust_models
@@ -47,6 +48,7 @@ __all__ = [
     "posts_models",
     "questions_models",
     "rules_models",
+    "saying_no_models",
     "search_models",
     "sellers_models",
     "trust_models",

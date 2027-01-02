@@ -23,6 +23,7 @@ from markx.core import settings_store
 from markx.core.errors import NotFound
 from markx.images.selectors import thumbnails_of_choices
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
+from markx.saying_no import hidden
 from markx.sellers.models import Store
 from markx.sellers.selectors import named_stores, public_store
 from markx.trust.models import RatingSummary, Review, ReviewStatus
@@ -109,6 +110,7 @@ def shop_ratings(
 
 def _rows(db: Session, query: Any, language: str) -> list[dict[str, Any]]:
     out = []
+    gone = hidden.seen(db).shops
     for review, item, store_slug in db.execute(query).all():
         out.append(
             {
@@ -121,19 +123,24 @@ def _rows(db: Session, query: Any, language: str) -> list[dict[str, Any]]:
                 else item.variant_label_en,
                 "store_slug": store_slug,
                 "created_at": review.created_at,
-                "seller_reply": review.seller_reply,
-                "seller_replied_at": review.seller_replied_at,
+                # What a hidden shop says is gone with it (D-216).
+                "seller_reply": None if review.seller_id in gone else review.seller_reply,
+                "seller_replied_at": None if review.seller_id in gone else review.seller_replied_at,
             }
         )
     return out
 
 
-def _published(subject_condition: Any, before: uuid.UUID | None, limit: int) -> Any:
+def _published(db: Session, subject_condition: Any, before: uuid.UUID | None, limit: int) -> Any:
     query = (
         select(Review, OrderItem, Store.slug)
         .join(OrderItem, OrderItem.id == Review.order_item_id)
         .join(Store, Store.seller_id == Review.seller_id)
-        .where(subject_condition, Review.moderation_status == ReviewStatus.PUBLISHED)
+        .where(
+            subject_condition,
+            Review.moderation_status == ReviewStatus.PUBLISHED,
+            hidden.readable(db, Review.buyer_user_id),
+        )
         .order_by(Review.id.desc())
         .limit(limit)
     )
@@ -157,7 +164,7 @@ def product_reviews(
     family = select(Product.id).where(Product.id == survivor.id).cte("family", recursive=True)
     family = family.union_all(select(Product.id).where(Product.merged_into_id == family.c.id))
     ids = list(db.scalars(select(family.c.id)))
-    rows = _rows(db, _published(Review.product_id.in_(ids), before, limit), language)
+    rows = _rows(db, _published(db, Review.product_id.in_(ids), before, limit), language)
     return {
         "product_slug": survivor.slug,
         "summary": summary(db, "product", ids),
@@ -177,7 +184,9 @@ def store_reviews(
     return {
         "store_slug": store.slug,
         "summary": summary(db, "seller", [seller.id]),
-        "reviews": _rows(db, _published(Review.seller_id == seller.id, before, limit), language),
+        "reviews": _rows(
+            db, _published(db, Review.seller_id == seller.id, before, limit), language
+        ),
     }
 
 

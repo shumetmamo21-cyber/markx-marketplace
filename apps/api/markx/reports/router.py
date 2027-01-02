@@ -12,17 +12,31 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from markx.accounts.deps import OptionalPrincipal, Principal, require_staff
+from markx.accounts.deps import (
+    OptionalPrincipal,
+    Principal,
+    SellerContext,
+    require_seller,
+    require_staff,
+)
 from markx.accounts.models import SessionKind
-from markx.accounts.permissions import StaffCapability
+from markx.accounts.permissions import SellerCapability, StaffCapability
 from markx.core import ratelimit
 from markx.core.errors import PermissionDenied
 from markx.core.http import Db, client_ip
 from markx.reports import service
-from markx.reports.schemas import ReportIn, ReportOut, ResolveReportIn, StaffReportOut
+from markx.reports.schemas import (
+    ReportBuyerIn,
+    ReportIn,
+    ReportOut,
+    ResolveReportIn,
+    StaffReportOut,
+)
 from markx.trust.models import ReportStatus
 
 router = APIRouter(tags=["reports"])
+seller_router = APIRouter(prefix="/seller/{seller_id}/reports", tags=["seller: reports"])
+Orders = Annotated[SellerContext, Depends(require_seller(SellerCapability.HANDLE_ORDERS))]
 admin_router = APIRouter(prefix="/admin/reports", tags=["admin: reports"])
 ReportHandler = Annotated[Principal, Depends(require_staff(StaffCapability.MODERATE_REVIEWS))]
 
@@ -56,13 +70,28 @@ def report(body: ReportIn, principal: OptionalPrincipal, request: Request, db: D
     return ReportOut(id=filed.id, status=filed.status, created_at=filed.created_at)
 
 
+@seller_router.post("", response_model=ReportOut, status_code=201)
+def report_a_buyer(body: ReportBuyerIn, context: Orders, request: Request, db: Db) -> ReportOut:
+    """A shop reports a buyer to MarkX (D-216): whoever placed one of its orders, or asked it something."""
+    user_id = context.principal.user.id
+    ratelimit.hit(f"report:user:{user_id}", REPORTS_PER_PERSON_PER_DAY, timedelta(days=1))
+    filed = service.report_buyer(
+        db, user_id=user_id, seller_id=context.seller.id, seller_order_id=body.seller_order_id,
+        question_id=body.question_id, reason=body.reason.value, note=body.note,
+    )  # fmt: skip
+    return ReportOut(id=filed.id, status=filed.status, created_at=filed.created_at)
+
+
 @admin_router.get("", response_model=list[StaffReportOut])
 def report_queue(
     staff: ReportHandler,
     db: Db,
     status: Annotated[str, Query(pattern="^(open|actioned|dismissed)$")] = "open",
     target_type: Annotated[
-        str | None, Query(pattern="^(product|offer|store|review|question)$")
+        str | None,
+        Query(
+            pattern="^(product|offer|store|review|question|buyer|review_writer|question_writer)$"
+        ),
     ] = None,
     before: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,

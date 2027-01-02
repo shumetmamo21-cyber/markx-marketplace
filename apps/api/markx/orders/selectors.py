@@ -62,6 +62,7 @@ from markx.orders.status import (
 )
 from markx.payments.fees import seller_order_fee
 from markx.payments.models import CommissionRule, FeeCharge, PaymentIntent
+from markx.saying_no import refusals
 from markx.sellers import buyer_payments, opening
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.trust.models import (
@@ -98,8 +99,9 @@ def _names(db: Session, product_ids: set[uuid.UUID], language: str) -> dict[uuid
 
 
 def cart_view(
-    db: Session, cart: Cart | None, language: str, *, zone_code: str | None
-) -> dict[str, Any]:
+    db: Session, cart: Cart | None, language: str, *, zone_code: str | None,
+    who: refusals.Buyer | None = None,
+) -> dict[str, Any]:  # fmt: skip
     """The cart, re-checked against live prices and stock (blueprint D.10).
 
     Each line says what changed since the buyer last looked: a new price, or a
@@ -107,7 +109,7 @@ def cart_view(
     delivery methods and fees to that zone.
     """
     place = ways.place_of(db, zone_code) if zone_code is not None else None
-    lines = service.load_lines(db, cart.id) if cart is not None else []
+    lines = service.load_lines(db, cart.id, who=who) if cart is not None else []
     names = _names(db, {line.product.id for line in lines}, language)
     labels = catalog_selectors.variant_labels(db, (line.product for line in lines), language)
     thumbs = thumbnails_of_choices(db, [line.variant.id for line in lines])

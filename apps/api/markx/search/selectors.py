@@ -51,6 +51,7 @@ from markx.delivery.ways import Place
 from markx.images.selectors import first_thumbnails
 from markx.offers.models import Inventory, Offer, OfferStatus
 from markx.reviews.selectors import card_ratings
+from markx.saying_no import hidden
 from markx.search import matching
 from markx.search.models import SearchDocument, SearchQuery
 from markx.sellers import opening
@@ -147,6 +148,7 @@ def _offered(db: Session, *columns: Any) -> Select[Any]:
             Seller.verification_level >= settings_store.get_int(db, "sellers.min_level_to_publish"),
             ProductVariant.is_active,
             shell.only_sold_here(Offer.digital_delivery.is_not(None)),
+            hidden.not_hidden(db, Seller.id),
         )
     )
 
@@ -172,7 +174,7 @@ def _shop(db: Session, slug: str) -> tuple[uuid.UUID, str]:
         .join(Store, Store.seller_id == Seller.id)
         .where(Store.slug == slug, Seller.status == SellerStatus.ACTIVE)
     ).one_or_none()
-    if found is None:
+    if found is None or hidden.hides_shop(db, found[0]):
         raise NotFound("store_not_found", "That store was not found.")
     return found[0], found[1]
 
@@ -314,7 +316,7 @@ def _is_digital(product_id: Any) -> Any:
     )
 
 
-def _public_documents() -> Select[Any]:
+def _public_documents(db: Session) -> Select[Any]:
     """Documents of products a buyer may see right now. The document says so
     already, but it is rebuilt by the worker a little after a change; the
     product's own status and its photo (D-113) are checked at query time, so
@@ -325,6 +327,7 @@ def _public_documents() -> Select[Any]:
         .where(
             visibility.shown_to_buyers(),
             shell.only_sold_here(_is_digital(Product.id)),
+            hidden.still_there(db, Product.id, Product.owner_seller_id),
         )
     )
 
@@ -641,7 +644,7 @@ def _rows(db: Session, place: Place | None = None) -> dict[str, Select[Any]]:
     is known, what comes there before the rest."""
     sink_before = _sink_before(db)
     fresh = SearchDocument.freshest_price_at >= sink_before
-    in_stock = _public_documents().where(SearchDocument.in_stock)
+    in_stock = _public_documents(db).where(SearchDocument.in_stock)
     if place is not None:
         in_stock, near = _nearest_first(db, in_stock, place)
         in_stock = in_stock.order_by(near.desc())
@@ -740,14 +743,24 @@ def home(db: Session, language: str, *, others: int, zone: str | None = None) ->
         }
     shown = [doc.product_id for found in docs.values() for doc in found]
     others_are = (SearchDocument.offer_count > 0, SearchDocument.product_id.not_in(shown))
-    rest = _public_documents().where(*others_are)
+    rest = _public_documents(db).where(*others_are)
     # The same ones, counted (D-193).
     may_show = visibility.all_shown()
     total = db.scalar(
         select(func.count())
         .select_from(SearchDocument)
         .join(may_show, may_show.c.id == SearchDocument.product_id)
-        .where(*others_are, shell.only_sold_here(_is_digital(SearchDocument.product_id)))
+        .where(
+            *others_are,
+            shell.only_sold_here(_is_digital(SearchDocument.product_id)),
+            hidden.still_there(
+                db,
+                SearchDocument.product_id,
+                select(Product.owner_seller_id)
+                .where(Product.id == SearchDocument.product_id)
+                .scalar_subquery(),
+            ),
+        )
     )
     total = total or 0
     so_many = max(others, few) if one_group else others
@@ -801,7 +814,7 @@ def search(
     raw = query.strip()[:MAX_QUERY_LENGTH]
     normalized = " ".join(normalize_text(raw).split(" ")[:MAX_WORDS])
 
-    statement = _public_documents()
+    statement = _public_documents(db)
     if asked is None and normalized:
         asked = matching.plan(db, normalized, typing=names_only)
     fits: Any = literal(1, Integer)
@@ -1063,7 +1076,7 @@ def search(
 
 def _somewhere(db: Session, asked: matching.Plan) -> bool:
     """Whether goods that fit are here at all, whatever filters were chosen."""
-    fitting = _public_documents().where(asked.is_there(), asked.fits() > 0)
+    fitting = _public_documents(db).where(asked.is_there(), asked.fits() > 0)
     return db.scalar(select(fitting.exists())) is True
 
 
@@ -1074,7 +1087,7 @@ def _alike(db: Session, normalized: str) -> list[SearchDocument]:
     closeness = sum((_closeness(word) for word in words[1:]), _closeness(words[0]))
     return list(
         db.scalars(
-            _public_documents()
+            _public_documents(db)
             .where(or_(*(_close_enough(word) for word in words)))
             .order_by(closeness.desc(), SearchDocument.product_id)
             .limit(3)
@@ -1089,7 +1102,7 @@ def _in_the_neighbourhood(
     that has some, and else anywhere (then True)."""
     parts = path.split("/")
     for count in range(len(parts) - 1, -1, -1):
-        statement = _public_documents().where(SearchDocument.in_stock)
+        statement = _public_documents(db).where(SearchDocument.in_stock)
         if count:
             statement = statement.where(
                 SearchDocument.category_path.startswith("/".join(parts[:count]) + "/")
@@ -1118,7 +1131,7 @@ def _near(
     how_near = asked.near(db) if asked is not None else None
     if how_near is None:
         return []
-    statement = _public_documents().where(
+    statement = _public_documents(db).where(
         how_near > 0, SearchDocument.in_stock, SearchDocument.product_id.not_in(but)
     )
     order: tuple[Any, ...] = (how_near.desc(),)

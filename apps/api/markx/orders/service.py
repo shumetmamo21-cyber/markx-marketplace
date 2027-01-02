@@ -135,6 +135,7 @@ from markx.payments.models import (
     PaymentIntent,
     RuleScope,
 )
+from markx.saying_no import hidden, refusals
 from markx.sellers import opening
 from markx.sellers.hours import NOBODY_KNOWS
 from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
@@ -324,6 +325,7 @@ def set_cart_item(
             Seller.verification_level >= _min_level(db),
             ProductVariant.is_active,
             visibility.shown_to_buyers(),  # approved, with a ready photo (D-113)
+            hidden.not_hidden(db, Seller.id),
         )
     ).first()
     if row is None:
@@ -567,6 +569,8 @@ class Line:
     shown: bool
     # Its shop is not away, nor closed for longer than an order may wait (D-171).
     takes_orders: bool = True
+    # The shop takes no orders from this buyer (D-216).
+    refuses_buyer: bool = False
     # Where this size is not sold any more: another one is (D-209).
     sizes_left: bool = False
 
@@ -593,11 +597,14 @@ class Line:
         )
 
 
-def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[Line]:
+def load_lines(
+    db: Session, cart_id: uuid.UUID, *, lock: bool = False, who: refusals.Buyer | None = None
+) -> list[Line]:
     """The cart's lines in ascending offer id order.
 
     With `lock`, the sellers and then the offers are locked first, each in id
     order, so prices and statuses cannot change under an order being placed.
+    `who`: the buyer, as far as MarkX knows who it is (D-216).
     """
     return _read_lines(
         db,
@@ -606,17 +613,19 @@ def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[L
                 select(CartItem).where(CartItem.cart_id == cart_id).order_by(CartItem.offer_id)
             )
         ),
-        lock=lock,
-    )
+        lock=lock, who=who,
+    )  # fmt: skip
 
 
-def line_of(db: Session, item: CartItem) -> Line | None:
+def line_of(db: Session, item: CartItem, who: refusals.Buyer | None = None) -> Line | None:
     """One line as it would stand in a cart, of something that is in none yet (D-215)."""
-    found = _read_lines(db, [item]) if db.get(Offer, item.offer_id) is not None else []
+    found = _read_lines(db, [item], who=who) if db.get(Offer, item.offer_id) is not None else []
     return found[0] if found else None
 
 
-def _read_lines(db: Session, items: Sequence[CartItem], *, lock: bool = False) -> list[Line]:
+def _read_lines(
+    db: Session, items: Sequence[CartItem], *, lock: bool = False, who: refusals.Buyer | None = None
+) -> list[Line]:
     if not items:
         return []
     offer_ids = [item.offer_id for item in items]
@@ -652,6 +661,7 @@ def _read_lines(db: Session, items: Sequence[CartItem], *, lock: bool = False) -
         for seller_id, hours in opening.hours_of(db, {seller.id for _, seller, *_ in rows}).items()
     }
     left = family.on_sale(db, [product.id for *_, product, _inv in rows if product.choices])
+    no = refusals.who_refuse(db, who, {seller.id for _, seller, *_ in rows}) if who else set()
     lines = []
     for item in items:
         offer, seller, store, variant, product, inventory = by_offer[item.offer_id]
@@ -660,7 +670,7 @@ def _read_lines(db: Session, items: Sequence[CartItem], *, lock: bool = False) -
                 item=item, offer=offer, seller=seller, store=store, variant=variant,
                 product=product, available=max(inventory.on_hand - inventory.reserved, 0),
                 shown=product.id in shown, takes_orders=takes_orders[seller.id],
-                sizes_left=product.id in left,
+                sizes_left=product.id in left, refuses_buyer=seller.id in no,
             )
         )  # fmt: skip
     return lines
@@ -682,6 +692,8 @@ def line_problem(line: Line, min_level: int) -> str | None:
         return "seller_not_available"
     if not line.shown or not line.variant.is_active:
         return "product_not_available"
+    if line.refuses_buyer:
+        return "shop_takes_none_from_you"
     if not line.takes_orders:
         return "shop_takes_no_orders"
     return None
@@ -873,18 +885,46 @@ def build_quote(
     pick_up: PicksUp | None = None,
     deliveries: Mapping[str, str],
     lock: bool = False,
+    language: limits.Language = "en",
+    browser_token: str | None = None,
+    now: datetime | None = None,
 ) -> Quote:
     """Price the cart for one address and one delivery choice per store.
 
     Everything is recomputed from the database: the cart contributes only
     which offers and how many. `deliveries` maps a store's link name to the
     chosen method. A cart of digital items (D-115) needs no address, and none is needed where
-    everything is picked up at the shops (`pick_up`, D-187).
+    everything is picked up at the shops (`pick_up`, D-187). `browser_token`: the number that was
+    confirmed in this browser, and `language`: of what a shop that says no lets its buyer read (D-216).
     """
+    now, here = now or _now(), number.browser_ref(browser_token)
     address = (
         accounts.get_own_address(db, user.id, address_id) if address_id is not None else pick_up
     )
-    return _quote(db, cart, address, deliveries=deliveries, lock=lock)
+    phone = None if address is None or cart_is_digital(db, cart.id) else address.phone
+    quote = _quote(
+        db, cart, address, deliveries=deliveries, lock=lock, language=language,
+        who=refusals.buyer(db, user, here=here, now=now, phones=[phone]),
+    )  # fmt: skip
+    confirmed = user.phone is not None or (
+        number.confirmed_here(db, here, now) is not None
+        if phone is None
+        else number.is_confirmed(db, here, phone, now)
+    )
+    _refuse_without_a_number(quote, confirmed=confirmed, language=language, phone=phone)
+    return quote
+
+
+def _refuse_without_a_number(
+    quote: Quote, *, confirmed: bool, language: limits.Language, phone: str | None
+) -> None:
+    """A shop that takes such an order only with a confirmed phone number (D-216)."""
+    if confirmed:
+        return
+    for group in quote.groups:
+        if refusals.wants_a_number(group.seller, group.items_total.amount):
+            least = group.seller.confirmed_number_from_santim or 0
+            raise refusals.number_missing(group.store.name, least, language, phone)
 
 
 def cart_is_digital(db: Session, cart_id: uuid.UUID) -> bool:
@@ -932,7 +972,11 @@ def build_guest_quote(
     `browser_token`: whether this browser has confirmed the number that was typed (D-215)."""
     _refuse_while_guest_checkout_is_off(db)
     _refuse_digital_for_guest(db, cart)
-    quote = _quote(db, cart, guest, deliveries=deliveries, lock=lock)
+    now, here = now or _now(), number.browser_ref(browser_token)
+    quote = _quote(
+        db, cart, guest, deliveries=deliveries, lock=lock, language=language,
+        who=refusals.buyer(db, None, here=here, now=now, phones=[guest.phone]),
+    )  # fmt: skip
     if not settings_store.get_bool(db, "guest_checkout.shop_collection"):
         collected = sorted(
             group.store.slug
@@ -946,8 +990,8 @@ def build_guest_quote(
                 "shop.",
                 details={"store_slugs": collected},
             )
-    here = number.browser_ref(browser_token)
-    confirmed = number.is_confirmed(db, here, guest.phone, now or _now())
+    confirmed = number.is_confirmed(db, here, guest.phone, now)
+    _refuse_without_a_number(quote, confirmed=confirmed, language=language, phone=guest.phone)
     _refuse_above_new_buyer_value(
         quote, limits.room(db, new=True, known=False, confirmed=confirmed),
         who=limits.Who(guest=True, confirmed=confirmed), language=language, phone=guest.phone,
@@ -962,6 +1006,8 @@ def _quote(
     *,
     deliveries: Mapping[str, str],
     lock: bool,
+    who: refusals.Buyer | None = None,
+    language: limits.Language = "en",
 ) -> Quote:
     # A digital order (D-115) goes to no address: none is needed or used.
     is_digital = cart_is_digital(db, cart.id)
@@ -986,7 +1032,7 @@ def _quote(
             )
         place = place_in(db, zone, db.get_one(Town, zone.town_id))
 
-    lines = load_lines(db, cart.id, lock=lock)
+    lines = load_lines(db, cart.id, lock=lock, who=who)
     if not lines:
         raise ValidationFailed("cart_empty", "Your cart is empty.")
     if any((line.offer.digital_delivery is not None) != is_digital for line in lines):
@@ -995,6 +1041,10 @@ def _quote(
             "Digital items are ordered on their own, apart from things that are delivered. "
             "Remove one kind from your cart first.",
         )
+    # Said first, and by name: of somebody without an account the cart did not know it (D-216).
+    if (no := next((line for line in lines if line.refuses_buyer), None)) is not None:
+        rest = any(not line.refuses_buyer for line in lines)
+        raise refusals.refused(no.store.name, language, rest=rest)
     min_level = _min_level(db)
     unavailable = [
         {"offer_id": str(line.offer.id), "reason": problem}
@@ -1921,8 +1971,9 @@ def place_order(
     )  # fmt: skip
 
     quote = build_quote(
-        db, user, cart, address_id=address_id, pick_up=pick_up, deliveries=deliveries, lock=True
-    )
+        db, user, cart, address_id=address_id, pick_up=pick_up, deliveries=deliveries, lock=True,
+        language=said_in, browser_token=browser_token, now=now,
+    )  # fmt: skip
     _refuse_changed_quote(quote, expected_total_santim, read)
     _refuse_cash_for_transport(quote, payment_method)
     if quote.is_digital and payment_method not in DIGITAL_PAYMENT_METHODS:
