@@ -19762,6 +19762,10 @@ Google Play asks it of every app in which people write for others: "Apps that pr
 - Staff find the order of a reported buyer from the report. Who wrote a question they do not see, as before.
 - **"Shut out by shops"** is a new page for staff who handle cases: buyers from whom at least three shops take no orders, and shops that took no more orders from at least five buyers in 30 days. Both numbers are settings. Nothing follows from it by itself.
 
+### Room on two full pages
+
+The account page has one way more, so it carries the words for an email address that is missing, or for the one that is there, and never both. A shop's page of photos carried every text of the seller centre and every refusal of MarkX; it carries those of its own two forms, held to the API by a test in `test_d204_the_words_of_refusals.py`.
+
 ### 4. PROVISIONAL values
 
 | | Value | Why |
