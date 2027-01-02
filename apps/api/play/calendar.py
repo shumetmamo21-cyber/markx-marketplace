@@ -62,7 +62,7 @@ PIECES = {
         seed=MONTH.seed + number - 1,
         goods_on=number % 3,
         until_the_bills=bool(number % 2),
-    )  # fmt: skip
+    )
     for number in range(1, 7)
 }
 WEEK = Plan(
