@@ -81,3 +81,4 @@ The names say what a picture shows:
 - [What people met in the first days](first-days.md): 12 pages
 - [What the last check found](last-check.md): 8 pages
 - [A buyer may order what the shop has](what-the-shop-has.md): 14 pages
+- [Saying no to somebody](saying-no.md): 13 pages
